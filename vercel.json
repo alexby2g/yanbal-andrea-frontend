@@ -45,7 +45,7 @@
     },
     {
       "source": "/regalos",
-      "destination": "/index.html"
+      "destination": "/api/seo-page?section=regalos"
     }
   ],
   "headers": [

@@ -28,6 +28,8 @@ const BeautyAssistant=lazyModule(()=>import('./BeautyAssistant.vue'));
 const AssistantAdmin=lazyModule(()=>import('./AssistantAdmin.vue'));
 const GiftPage=lazyModule(()=>import('./GiftPage.vue'));
 const GiftAdmin=lazyModule(()=>import('./GiftAdmin.vue'));
+const SystemAdmin=lazyModule(()=>import('./SystemAdmin.vue'));
+import './professional.css';
 import { giftAdd, giftProducts } from './gift-utils.js';
 import './gifts.css';
 import './beauty-assistant.css';
@@ -142,7 +144,7 @@ const requestedPhoto=()=>{const n=Number(new URLSearchParams(routeQuery.value).g
 const activePhoto=ref(requestedPhoto());
 const photoIndex=(p,i=0)=>Number.isInteger(i)&&i>=0&&i<postImages(p).length?i:0;
 const productShareLink=(p,i=0)=>location.origin+'/compartir/'+p.id+'/'+(photoIndex(p,i)+1);
-watch([route,admin,()=>currentProduct.value?.id,()=>currentProduct.value?.title,()=>settings.business_name,()=>team.value?.enabled],()=>{
+watch([route,admin,()=>currentProduct.value?.id,()=>currentProduct.value?.title,()=>settings.business_name,()=>team.value?.enabled,()=>giftEnabled.value,publicLoaded],()=>{
  const p=currentProduct.value,brand=settings.business_name||'Yanbal con Andrea',paths={'/':'Belleza y novedades en Bolivia','/catalogo':'Catálogo Yanbal en Bolivia','/revista':'Revista digital','/reels':'Videos con Andrea','/recuerdos':'Recuerdos y logros','/equipo':'Únete al equipo de Andrea','/regalos':'Regalos y colecciones Yanbal'};
  const title=admin.value?'Administración | '+brand:p?.title?p.title+' | '+brand:(paths[route.value]||'Belleza para ti')+' | '+brand;
  document.title=title;
@@ -152,7 +154,7 @@ watch([route,admin,()=>currentProduct.value?.id,()=>currentProduct.value?.title,
  document.querySelector('meta[property="og:description"]')?.setAttribute('content',desc);
  document.querySelector('meta[property="og:url"]')?.setAttribute('content','https://yambalcontigo.vercel.app'+route.value);
  document.querySelector('link[rel="canonical"]')?.setAttribute('href','https://yambalcontigo.vercel.app'+route.value);
- document.querySelector('meta[name="robots"]')?.setAttribute('content',admin.value||route.value==='/equipo'&&!team.value?.enabled?'noindex,nofollow':'index,follow');
+ document.querySelector('meta[name="robots"]')?.setAttribute('content',admin.value||route.value==='/equipo'&&!team.value?.enabled||route.value==='/regalos'&&!giftEnabled.value||productRoute.value&&publicLoaded.value&&!p?'noindex,nofollow':'index,follow');
  document.querySelector('meta[property="og:image"]')?.setAttribute('content',p?.image_url||'https://yambalcontigo.vercel.app/app-icons/icon-512.png');
 },{immediate:true,flush:'post'});
 const activePhotoUrl=computed(()=>postImages(currentProduct.value)[photoIndex(currentProduct.value,activePhoto.value)]||'');
@@ -193,6 +195,7 @@ function bannerHref(b){switch(b.target){case 'catalog':return '/catalogo';case '
 const vTilt={mounted(el){const move=e=>{if(!appearance.motion||e.pointerType!=='mouse'||!matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches)return;const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;el.style.setProperty('--tilt-x',(-y*7)+'deg');el.style.setProperty('--tilt-y',(x*7)+'deg');};const reset=()=>{el.style.removeProperty('--tilt-x');el.style.removeProperty('--tilt-y');};el.addEventListener('pointermove',move);el.addEventListener('pointerleave',reset);el._tiltCleanup=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerleave',reset);};},unmounted(el){el._tiltCleanup?.();}};
 const adminNav=[
   {key:'dashboard',label:'Resumen',icon:'dashboard'},
+  {key:'system',label:'Estado y ayuda',icon:'fact_check'},
   {key:'banners',label:'Portada y destacados',icon:'view_carousel'},
   {key:'appearance',label:'Personalización',icon:'palette'},
   {key:'season',label:'Temporadas y diseños',icon:'celebration'},
@@ -283,10 +286,21 @@ watch(inquiryIds,ids=>{try{localStorage.setItem('andrea_inquiry_v1',JSON.stringi
 function toggleInquiry(p){const id=String(p.id);if(isSaved(p)){delete inquiryPhotos.value[id];inquiryIds.value=inquiryIds.value.filter(x=>x!==id);inquiryStatus.value='Producto retirado de tu lista.';}else if(inquiryIds.value.length<20){inquiryPhotos.value[id]=currentProduct.value?.id===p.id?photoIndex(p,activePhoto.value):0;inquiryIds.value=[...inquiryIds.value,id];analytics.event('favorite_add',p.id);inquiryStatus.value='Producto añadido a tu consulta.';}else{inquiryStatus.value='Puedes consultar hasta 20 productos a la vez.';inquiryOpen.value=true;}}
 const inquiryLink=computed(()=>{if(!settings.whatsapp||!inquiryItems.value.length||!publicLoaded.value)return '';const lines=inquiryItems.value.map((p,i)=>(i+1)+'. '+p.title+' — '+productShareLink(p,savedIndex(p)));const note=inquiryNote.value.trim();return 'https://wa.me/'+settings.whatsapp+'?text='+encodeURIComponent('Hola Andrea, me interesan estos productos:\n'+lines.join('\n')+'\n\n¿Me puedes informar sobre disponibilidad y precios?'+(note?'\n'+note:''));});
 watch(admin,v=>{if(v)inquiryOpen.value=false;});
-async function request(path,options={},secure=false){const headers=new Headers(options.headers||{});if(secure)headers.set('Authorization',`Bearer ${token.value}`);let response;try{response=await fetch(API+path,{...options,headers});}catch{throw Error('No se pudo conectar con el servidor. Verifica la conexión.');}if(response.status===401&&secure){logout();throw Error('Tu sesión ha terminado. Ingresa nuevamente.');}if(!response.ok){let d;try{d=await response.json();}catch{}throw Object.assign(Error(d?.error||'No se pudo completar la operación.'),{status:response.status});}return response.status===204?null:response.json();}
+async function request(path,options={},secure=false){
+ const session=secure?token.value:'';const headers=new Headers(options.headers||{});
+ if(secure){if(!session)throw Error('Inicia sesión nuevamente.');headers.set('Authorization',`Bearer ${session}`);}
+ let response;try{const signal=options.signal||(!secure&&(!options.method||options.method==='GET')?AbortSignal.timeout(25000):undefined);response=await fetch(API+path,{...options,headers,signal,cache:'no-store'});}catch{throw Error('No se pudo conectar con el servidor. Verifica la conexión.');}
+ if(secure&&session!==token.value)throw Error('La sesión cambió. Recarga el módulo.');
+ if(response.status===401&&secure){logout();failure.value='Tu sesión ha terminado. Ingresa nuevamente.';throw Error(failure.value);}
+ if(!response.ok){let d;try{d=await response.json();}catch{}throw Object.assign(Error(d?.error||'No se pudo completar la operación.'),{status:response.status});}
+ const result=response.status===204?null:await response.json();
+ if(secure&&session!==token.value)throw Error('La sesión cambió. Recarga el módulo.');
+ return result;
+}
 function applyPublicCore(s,p){Object.assign(settings,s);posts.value=p;publicLoaded.value=true;inquiryIds.value=inquiryIds.value.filter(id=>p.some(x=>String(x.id)===id&&x.kind!=='news'));}
+const publicError=ref('');let publicCheckedAt=0;
 const publicRefresh=createRefresh(async()=>{
- loading.value=!publicLoaded.value;failure.value='';
+ loading.value=!publicLoaded.value;publicError.value='';if(!admin.value)failure.value='';
  try{
   let data;
   try{data=await request('/api/bootstrap');}catch(e){if(e.status!==404)throw e;}
@@ -300,10 +314,10 @@ const publicRefresh=createRefresh(async()=>{
    const core=Promise.all([request('/api/settings'),request('/api/posts')]).then(([s,p])=>applyPublicCore(s,p));
    await Promise.all([core,loadBanners(),loadAppearance(),loadSeason(),loadTeam(),loadMusic()]);
   }
-  lastCampaignDay=boliviaDay();return true;
- }catch(e){failure.value=e.message;return false;}finally{loading.value=false;}
+  lastCampaignDay=boliviaDay();publicCheckedAt=Date.now();return true;
+ }catch(e){publicError.value=e.message;if(!admin.value)failure.value=e.message;publicLoaded.value=false;posts.value=[];banners.value=[];season.value=null;team.value=null;music.value=null;assistant.value=null;gifts.value=null;selected.value=null;return false;}finally{loading.value=false;}
 },{ttl:30000});
-function loadPublic(){return publicRefresh.run(true);}
+function loadPublic(){return publicRefresh.fresh();}
 function ensurePublic(){return publicRefresh.run(!publicLoaded.value||boliviaDay()!==lastCampaignDay);}
 let adminFlight=null,adminFlightToken='';
 function loadAdmin(){
@@ -362,7 +376,7 @@ async function save(mode='current'){
 }
 async function remove(p){if(!confirm(`¿Mover «${p.title}» a la papelera? Podrás recuperarla después.`))return;busy.value=true;failure.value='';try{await request('/api/admin/posts/'+p.id,{method:'DELETE'},true);notice.value='Publicación enviada a la papelera.';await loadAdmin();await loadPublic();}catch(e){failure.value=e.message;}finally{busy.value=false;}}
 async function saveSettings(){busy.value=true;failure.value='';try{const s=await request('/api/admin/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...config,intro:appearance.revision?appearance.welcome_title:config.intro})},true);Object.assign(settings,s);Object.assign(config,s);notice.value='Configuración guardada.';}catch(e){failure.value=e.message;}finally{busy.value=false;}}
-function go(path){const wasAdmin=admin.value;if(admin.value&&editing.value&&!window.confirm('¿Salir del editor? Los cambios sin guardar se perderán.'))return;if(admin.value&&editing.value){editing.value=false;releasePreview();}const dest=new URL(path,location.origin);if(dest.origin!==location.origin)return;
+function go(path){const wasAdmin=admin.value;if(wasAdmin&&(busy.value||mediaBusy.value))return;if(admin.value&&editing.value&&!window.confirm('¿Salir del editor? Los cambios sin guardar se perderán.'))return;if(admin.value&&editing.value){editing.value=false;releasePreview();}const dest=new URL(path,location.origin);if(dest.origin!==location.origin)return;
  if(location.pathname+location.search!==dest.pathname+dest.search)history.pushState({},'',dest.pathname+dest.search);
  route.value=dest.pathname;routeQuery.value=dest.search;if(route.value==='/catalogo'){filter.value=dest.searchParams.get('tipo')==='promotion'?'promotion':'all';category.value='Todas';search.value='';}
  const isAdmin=dest.pathname==='/admin';admin.value=isAdmin;failure.value='';notice.value='';shareMessage.value='';selected.value=null;if(isAdmin&&token.value)loadAdmin();else if(!isAdmin){if(wasAdmin)loadPublic();else ensurePublic();}window.scrollTo(0,0);}
@@ -373,17 +387,18 @@ watch(pwaOnline,online=>{if(!online&&!admin.value){selected.value=null;inquiryOp
 let campaignTimer=null;
 const boliviaDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/La_Paz',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 let lastCampaignDay=boliviaDay();
-function refreshCampaignDay(){if(admin.value||document.hidden)return;if(boliviaDay()!==lastCampaignDay)loadPublic();}
+function refreshCampaignDay(){if(admin.value||document.hidden||!pwaOnline.value)return;if(!publicLoaded.value||boliviaDay()!==lastCampaignDay||Date.now()-publicCheckedAt>=120000)ensurePublic();}
 function refreshVisible(){if(!admin.value&&!document.hidden)ensurePublic();}
 onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addEventListener('visibilitychange',refreshVisible);analytics.mount();if(!admin.value)recordPage();window.addEventListener('popstate',pop);window.addEventListener('keydown',esc);if(admin.value){if(token.value)loadAdmin();}else loadPublic();});onUnmounted(()=>{clearInterval(campaignTimer);document.removeEventListener('visibilitychange',refreshVisible);analytics.destroy();releasePreview();if(selected.value)document.body.style.overflow=previousOverflow;window.removeEventListener('popstate',pop);window.removeEventListener('keydown',esc);});
 </script>
 <template>
-<header class="header"><a href="/" class="brand" @click.prevent="go('/')"><img class="brand-logo" :class="{'custom-brand-logo':appearance.custom_logo}" :src="appearance.logo_url" :alt="settings.business_name" @error="logoFallback"><span v-if="appearance.brand_suffix||appearance.tagline" class="brand-name">{{appearance.brand_suffix}}<small v-if="appearance.tagline">{{appearance.tagline}}</small></span></a><nav v-if="!admin" aria-label="Navegación principal"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{current:route===page.path}" :aria-current="route===page.path?'page':undefined" @click.prevent="go(page.path)">{{page.label}}</a><a v-if="wa()" class="nav-contact" :href="wa()" target="_blank" rel="noopener">WhatsApp ↗</a><button type="button" class="inquiry-nav" @click="inquiryOpen=true" aria-label="Abrir mi lista de consulta"><q-icon name="favorite_border" size="21px"/><span>Mi lista</span><b v-if="inquiryIds.length">{{inquiryIds.length}}</b></button></nav><button v-else class="outline" @click="go('/')">Ver página ↗</button></header>
+<a v-if="!admin" href="#main-content" class="professional-skip">Saltar al contenido</a><header class="header"><a href="/" class="brand" @click.prevent="go('/')"><img class="brand-logo" :class="{'custom-brand-logo':appearance.custom_logo}" :src="appearance.logo_url" :alt="settings.business_name" @error="logoFallback"><span v-if="appearance.brand_suffix||appearance.tagline" class="brand-name">{{appearance.brand_suffix}}<small v-if="appearance.tagline">{{appearance.tagline}}</small></span></a><nav v-if="!admin" aria-label="Navegación principal"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{current:route===page.path}" :aria-current="route===page.path?'page':undefined" @click.prevent="go(page.path)">{{page.label}}</a><a v-if="wa()" class="nav-contact" :href="wa()" target="_blank" rel="noopener">WhatsApp ↗</a><button type="button" class="inquiry-nav" @click="inquiryOpen=true" aria-label="Abrir mi lista de consulta"><q-icon name="favorite_border" size="21px"/><span>Mi lista</span><b v-if="inquiryIds.length">{{inquiryIds.length}}</b></button></nav><button v-else class="outline" @click="go('/')">Ver página ↗</button></header>
 <PwaInstall :admin="admin" :editing="editing||busy||mediaBusy"/>
 <AmbientMusic v-if="!admin&&music?.active&&music.audio_url" :config="music" :route="route" :blocked="!pwaOnline||route==='/reels'||!!selected||inquiryOpen||assistantOpen"/>
 <button v-if="assistantReady&&assistant.show_floating&&route!=='/reels'&&!selected&&!inquiryOpen&&!assistantOpen" class="beauty-launch" type="button" @click="assistantOpen=true" aria-label="Abrir asistente de belleza"><q-icon name="auto_awesome" size="23px"/><span>{{assistant.title}}</span></button>
 <BeautyAssistant v-if="assistantReady&&assistantOpen" :config="assistant" :posts="posts" :contact="wa" :saved="isSaved" :gifts-enabled="giftEnabled" @gift="addGift" @gifts="openGifts" @close="assistantOpen=false" @product="assistantProduct" @save="toggleInquiry" @list="assistantList"/>
-<main v-if="!admin" v-show="pwaOnline" :class="{'christmas-public':season?.active&&season.decor_enabled!==false,'season-themed':season?.active&&season.theme&&season.theme!=='christmas'}" :style="seasonStyle"><nav class="inquiry-mobile-nav" aria-label="Navegación móvil"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{active:route===page.path}" @click.prevent="go(page.path)">{{page.label}}</a></nav><div class="inquiry-sr" role="status" aria-live="polite">{{inquiryStatus}}</div>
+<main id="main-content" v-if="!admin" v-show="pwaOnline" :class="{'christmas-public':season?.active&&season.decor_enabled!==false,'season-themed':season?.active&&season.theme&&season.theme!=='christmas'}" :style="seasonStyle"><nav class="inquiry-mobile-nav" aria-label="Navegación móvil"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{active:route===page.path}" :aria-current="route===page.path?'page':undefined" @click.prevent="go(page.path)">{{page.label}}</a></nav><div class="inquiry-sr" role="status" aria-live="polite">{{inquiryStatus}}</div>
+<div v-if="publicError" class="professional-outage" role="alert"><strong>No pudimos actualizar el contenido.</strong><span>El catálogo se mostrará nuevamente cuando confirmemos su vigencia.</span><q-btn flat no-caps icon="refresh" label="Reintentar" :loading="loading" @click="loadPublic"/></div>
 <ChristmasDecor v-if="season?.active&&season.decor_enabled!==false" :season="season" :motion="appearance.motion" :compact="route==='/reels'||route==='/revista'||productRoute"/>
 <template v-if="route==='/'">
 <SeasonHero v-if="season?.active" :season="season" :motion="appearance.motion" :autoplay="appearance.autoplay" :contact="wa()" @navigate="go"/>
@@ -435,12 +450,12 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <div class="admin-side-brand"><span class="admin-monogram">A</span><div><strong>Andrea</strong><small>Gestión de contenido</small></div></div>
   <div class="admin-nav-caption">MI ESPACIO</div>
   <q-list class="admin-navigation"><q-item v-for="item in adminNav" :key="item.key" clickable :active="tab===item.key" active-class="admin-nav-active" @click="switchAdmin(item.key)"><q-item-section avatar><q-icon :name="item.icon" size="21px"/></q-item-section><q-item-section>{{item.label}}</q-item-section></q-item></q-list>
-  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="signout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.9.0</small></div>
+  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="signout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V4.0.0</small></div>
  </aside>
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
   <div class="admin-toolbar"><div class="admin-breadcrumb"><q-btn class="admin-mobile-toggle" flat round dense icon="menu" aria-label="Abrir menú" @click="mobileMenu=!mobileMenu"/><span>Administración</span><q-icon name="chevron_right"/><strong>{{activeModule.label}}</strong></div><q-btn flat round icon="refresh" aria-label="Actualizar datos" :loading="adminLoading" :disable="busy||editing" @click="loadAdmin"/><q-btn outline no-caps icon="logout" label="Salir" class="admin-desktop-exit" @click="signout"/></div>
-  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&tab!=='trash'&&tab!=='security'&&tab!=='reels'&&tab!=='season'&&tab!=='team'&&tab!=='testimonials'&&tab!=='music'&&tab!=='assistant'&&tab!=='gifts'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
+  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&tab!=='trash'&&tab!=='security'&&tab!=='reels'&&tab!=='season'&&tab!=='team'&&tab!=='testimonials'&&tab!=='music'&&tab!=='assistant'&&tab!=='gifts'&&tab!=='system'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
   <q-linear-progress v-if="adminLoading||busy" indeterminate color="primary" class="admin-loading"/>
   <p v-if="failure" role="alert" class="error">{{failure}}</p><p v-if="notice" role="status" class="success">{{notice}}</p>
   <template v-if="tab==='dashboard'">
@@ -455,6 +470,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <AnalyticsAdmin v-else-if="tab==='analytics'" :request="request"/>
   <section v-else-if="tab==='magazine'" class="admin-surface magazine-admin"><div class="magazine-admin-header"><div><h2>Tu revista digital</h2><p>Se genera con los productos y promociones visibles. Para cambiar el contenido, edita tus publicaciones. Los borradores y recuerdos no se incluyen.</p></div><a class="outline" href="/revista" target="_blank" rel="noopener noreferrer">Abrir revista pública ↗</a></div><p v-if="adminLoading">Cargando publicaciones…</p><DigitalCatalog v-else :items="adminMagazinePosts" :brand="settings.business_name" :logo="appearance.logo_url" :tagline="appearance.tagline" :accent="appearance.accent" :dark="appearance.dark" :background="appearance.background" preview/></section>
   <MediaLibrary v-else-if="tab==='media'" :request="request" @working="mediaBusy=$event"/>
+  <SystemAdmin v-else-if="tab==='system'" :request="request" @navigate="switchAdmin"/>
   <GiftAdmin v-else-if="tab==='gifts'" :request="request" :posts="adminPosts" @saved="giftSaved" @working="busy=$event"/>
   <AssistantAdmin v-else-if="tab==='assistant'" :request="request" @saved="assistantSaved" @working="busy=$event"/>
   <MusicAdmin v-else-if="tab==='music'" :request="request" @saved="musicSaved" @working="busy=$event"/>
