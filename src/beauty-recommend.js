@@ -1,10 +1,24 @@
+function searchCriteria(query,goal,category,norm){
+ const tokens=norm(query).split(' ').filter(Boolean), joined=tokens.join(' ');
+ const aliases=[['perfumeria',/\b(?:perfumes?|fragancias?|perfumeria|colonias?)\b/],['cuidado facial',/\b(?:cuidado facial|facial|rostro)\b/],['cuidado corporal',/\b(?:cuidado corporal|corporal|cuerpo)\b/],['maquillaje',/\b(?:maquillaje)\b/],['joyeria',/\b(?:joyeria|joyas?)\b/],['hogar',/\b(?:hogar)\b/]];
+ const matches=aliases.filter(([,re])=>re.test(joined)), explicit=goal||category||null;
+ const inferred=matches.length===1?matches[0][0]:null;
+ const conflict=!!(explicit&&inferred&&explicit!==inferred)||matches.length>1;
+ const selected=explicit||inferred;
+ let remaining=joined;
+ if(matches.length===1&&!conflict)remaining=remaining.replace(matches[0][1],' ');
+ const stop=new Set(['quiero','busco','para','una','uno','con','del','las','los','que','por','algo','regalo','producto','productos','cuidado','de','el','la','un','me','gustaria']);
+ const terms=remaining.split(' ').filter(w=>w.length>=2&&!stop.has(w)).slice(0,12);
+ return {selected,conflict,terms};
+}
 export function recommend(posts,options={}){
  const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const words=v=>norm(v).split(' ').filter(Boolean);
- const stop=new Set(['quiero','busco','para','una','uno','con','del','las','los','que','por','una','algo','regalo','producto','productos','perfume','perfumes','fragancia','fragancias','crema','cremas','cuidado']);
- const q=words(options.query).filter(w=>w.length>=2&&!stop.has(w)).slice(0,12);
  const groups={perfume:'perfumeria',face:'cuidado facial',body:'cuidado corporal',makeup:'maquillaje',jewelry:'joyeria',home:'hogar'};
- const choice=options.goal||'all',category=groups[choice]||groups[options.category]||null;
+ const choice=options.goal||'all';
+ const criteria=searchCriteria(options.query,groups[choice],groups[options.category],norm);
+ if(criteria.conflict)return [];
+ const q=criteria.terms,category=criteria.selected;
  const descriptors={fresh:['citrico','citricos','fresco','fresca','acuatico','acuaticas'],woody:['madera','maderas','maderoso','maderosas','amaderado','amaderadas'],floral:['floral','florales','flores'],sweet:['dulce','dulces','vainilla','gourmand'],men:['hombre','masculino','masculina'],women:['mujer','femenino','femenina'],hydrate:['hidratar','hidratante','hidratacion','hidratantes'],repair:['reparador','reparadora','reparacion'],age:['antiarrugas','rejuvenecedora','rejuvenecedor','arrugas']};
  const selected=Array.isArray(options.traits)?options.traits.filter(k=>Object.hasOwn(descriptors,k)):[];const limit=Math.max(2,Math.min(6,Number(options.limit)||4));
  const seen=new Set(),results=[];
