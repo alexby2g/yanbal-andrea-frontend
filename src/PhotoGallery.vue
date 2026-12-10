@@ -1,8 +1,10 @@
 <script setup>
 import {ref,computed,watch,nextTick} from 'vue';
 import {QBtn,QIcon} from 'quasar';
-const props=defineProps({images:{type:Array,required:true},title:{type:String,default:''},commercial:{type:Boolean,default:false}});
-const current=ref(0),zoom=ref(1),stage=ref(null),thumbs=ref(null),mainImage=ref(null),magnified=ref(false),lensStyle=ref({}),magnifierStyle=ref({});
+const props=defineProps({images:{type:Array,required:true},title:{type:String,default:''},commercial:{type:Boolean,default:false},initialIndex:{type:Number,default:0}});
+const emit=defineEmits(['photo-change']);
+const initial=()=>Number.isInteger(props.initialIndex)&&props.initialIndex>=0&&props.initialIndex<props.images.length?props.initialIndex:0;
+const current=ref(initial()),zoom=ref(1),stage=ref(null),thumbs=ref(null),mainImage=ref(null),magnified=ref(false),lensStyle=ref({}),magnifierStyle=ref({});
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 function hoverZoom(e){
  if(!props.commercial||e.pointerType!=='mouse'||!window.matchMedia('(min-width: 1000px) and (hover: hover)').matches||zoom.value!==1)return;
@@ -26,7 +28,8 @@ function startTouch(e){if(e.touches.length===2){pinch={distance:dist(e.touches),
 function moveTouch(e){if(e.touches.length===2&&pinch){if(e.cancelable)e.preventDefault();setZoom(pinch.zoom*dist(e.touches)/Math.max(1,pinch.distance));}}
 function endTouch(e){if(pinch){if(e.touches.length===0)pinch=null;touchStart=null;return;}if(!touchStart||zoom.value!==1||e.touches.length)return;const t=e.changedTouches[0];if(t){const dx=t.clientX-touchStart.x,dy=t.clientY-touchStart.y;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5&&props.images.length>1){swiped=true;change(dx<0?1:-1);}}touchStart=null;}
 function keyboard(e){if(e.key==='ArrowRight'){e.preventDefault();change(1);}else if(e.key==='ArrowLeft'){e.preventDefault();change(-1);}else if(e.key==='+'||e.key==='='){e.preventDefault();setZoom(zoom.value+.5);}else if(e.key==='-'){e.preventDefault();setZoom(zoom.value-.5);}}
-watch(()=>props.images,()=>{current.value=0;setZoom(1);});
+watch(()=>props.images,()=>{current.value=initial();setZoom(1);});
+watch([current,active],()=>emit('photo-change',current.value),{immediate:true});
 </script>
 <template>
 <section :class="['photo-viewer',{'commercial-viewer':commercial}]" aria-label="Galería de imágenes" @keydown="keyboard">

@@ -4,6 +4,14 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/compartir/:id/:photo",
+      "destination": "/api/product-share?id=:id&photo=:photo"
+    },
+    {
+      "source": "/media-compartir/:path*",
+      "destination": "https://pub-3c61abc49eb24af0ab8ba6773d33680f.r2.dev/:path*"
+    },
+    {
       "source": "/admin",
       "destination": "/index.html"
     },
