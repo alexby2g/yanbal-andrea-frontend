@@ -28,18 +28,19 @@ function startTouch(e){if(e.touches.length===2){pinch={distance:dist(e.touches),
 function moveTouch(e){if(e.touches.length===2&&pinch){if(e.cancelable)e.preventDefault();setZoom(pinch.zoom*dist(e.touches)/Math.max(1,pinch.distance));}}
 function endTouch(e){if(pinch){if(e.touches.length===0)pinch=null;touchStart=null;return;}if(!touchStart||zoom.value!==1||e.touches.length)return;const t=e.changedTouches[0];if(t){const dx=t.clientX-touchStart.x,dy=t.clientY-touchStart.y;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5&&props.images.length>1){swiped=true;change(dx<0?1:-1);}}touchStart=null;}
 function keyboard(e){if(e.key==='ArrowRight'){e.preventDefault();change(1);}else if(e.key==='ArrowLeft'){e.preventDefault();change(-1);}else if(e.key==='+'||e.key==='='){e.preventDefault();setZoom(zoom.value+.5);}else if(e.key==='-'){e.preventDefault();setZoom(zoom.value-.5);}}
-watch(()=>props.images,()=>{current.value=initial();setZoom(1);});
+watch(()=>props.images.map(String).join('\u0000'),()=>{current.value=initial();setZoom(1);});
+watch(()=>props.initialIndex,()=>{if(current.value!==initial())select(initial());});
 watch([current,active],()=>emit('photo-change',current.value),{immediate:true});
 </script>
 <template>
 <section :class="['photo-viewer',{'commercial-viewer':commercial}]" aria-label="Galería de imágenes" @keydown="keyboard">
  <div class="photo-stage-wrap">
   <div ref="stage" @pointermove="hoverZoom" @pointerleave="stopHover" :class="['photo-stage',{zoomed:zoom>1}]" tabindex="0" aria-label="Imagen ampliable" @touchstart="startTouch" @touchmove="moveTouch" @touchend="endTouch" @touchcancel="touchStart=null;pinch=null" @dblclick="setZoom(zoom>1?1:2)">
-   <img ref="mainImage" :key="active" :src="active" :alt="title+' — foto '+(current+1)" :style="zoom>1?{width:(zoom*100)+'%',maxWidth:'none',maxHeight:'none'}:{}" draggable="false"/><span v-if="magnified" class="zoom-lens" :style="lensStyle" aria-hidden="true"/>
+   <img ref="mainImage" :key="active" :src="active" :alt="title+' — foto '+(current+1)" :style="zoom>1?{width:(zoom*100)+'%',maxWidth:'none',maxHeight:'none'}:{}" draggable="false" decoding="async" fetchpriority="high"/><span v-if="magnified" class="zoom-lens" :style="lensStyle" aria-hidden="true"/>
   </div><div v-if="magnified" class="hover-magnifier" :style="magnifierStyle" aria-hidden="true"/>
   <template v-if="images.length>1&&zoom===1"><q-btn class="photo-prev" round unelevated icon="chevron_left" aria-label="Foto anterior" @click="change(-1)"/><q-btn class="photo-next" round unelevated icon="chevron_right" aria-label="Foto siguiente" @click="change(1)"/></template>
  </div>
  <div class="photo-controls"><span aria-live="polite">{{current+1}} / {{images.length}}</span><div><q-btn flat round dense icon="zoom_out" aria-label="Reducir imagen" :disable="zoom<=1" @click="setZoom(zoom-.5)"/><button class="photo-zoom-label" aria-label="Restablecer zoom" @click="setZoom(1)">{{Math.round(zoom*100)}}%</button><q-btn flat round dense icon="zoom_in" aria-label="Ampliar imagen" :disable="zoom>=3" @click="setZoom(zoom+.5)"/></div><span class="photo-hint">{{commercial?'Pasa el cursor para ampliar':'Desliza o amplía'}}</span></div>
- <div v-if="images.length>1" ref="thumbs" class="photo-thumbs"><button v-for="(url,i) in images" :key="url+i" :class="{active:i===current}" :aria-label="'Ver fotografía '+(i+1)" :aria-pressed="i===current" @click="select(i)"><img :src="url" :alt="'Miniatura '+(i+1)" loading="lazy"/></button></div>
+ <div v-if="images.length>1" ref="thumbs" class="photo-thumbs"><button v-for="(url,i) in images" :key="url+i" :class="{active:i===current}" :aria-label="'Ver fotografía '+(i+1)" :aria-pressed="i===current" @click="select(i)"><img :src="url" :alt="'Miniatura '+(i+1)" loading="lazy" decoding="async"/></button></div>
 </section>
 </template>

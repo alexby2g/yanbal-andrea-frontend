@@ -80,13 +80,13 @@ onUnmounted(()=>{clear();mq?.removeEventListener?.('change',motion);mobileQuery?
   <TransitionGroup name="showcase-shift">
   <div v-for="(b,i) in cards" :key="b.id" :class="['showcase-slot',{'showcase-center':cards.length===3&&i===1}]" :style="tilts[b.id]" @pointermove="pointer($event,b)" @pointerleave="reset(b.id)">
    <component :is="href(b)?'a':'div'" :href="href(b)||undefined" :target="external(b)?'_blank':undefined" :rel="external(b)?'noopener noreferrer':undefined" class="banner-visual" @click="link($event,b)">
-    <img :key="b.image_url" :class="{'bundled-banner':b.image_url?.startsWith('/brand/')}" :src="b.image_url" :alt="b.alt_text" draggable="false" decoding="async"/>
+    <img :key="b.image_url" :class="{'bundled-banner':b.image_url?.startsWith('/brand/')}" :src="b.image_url" :alt="b.alt_text" draggable="false" decoding="async" :loading="variant==='home'?'eager':'lazy'"/>
     <div v-if="b.title||b.subtitle||(b.button_text&&href(b))" class="banner-caption"><strong v-if="b.title">{{b.title}}</strong><p v-if="b.subtitle">{{b.subtitle}}</p><span v-if="b.button_text&&href(b)" class="banner-cta">{{b.button_text}} <q-icon name="arrow_outward"/></span></div>
     <span v-else-if="href(b)" class="banner-open" aria-hidden="true"><q-icon name="arrow_outward" size="18px"/></span>
    </component>
   </div>
   </TransitionGroup>
-  <div v-if="peek" class="showcase-peek" aria-hidden="true"><div class="showcase-peek-card"><img :src="peek.image_url" alt="" draggable="false"/></div></div>
+  <div v-if="peek" class="showcase-peek" aria-hidden="true"><div class="showcase-peek-card"><img :src="peek.image_url" alt="" draggable="false" loading="lazy" decoding="async"/></div></div>
  </div></div>
  <template v-if="canSlide">
   <button type="button" class="showcase-float showcase-prev" aria-label="Deslizar a la izquierda" @click="step(-1)" @pointerdown.stop><q-icon name="chevron_left" size="27px"/></button>
