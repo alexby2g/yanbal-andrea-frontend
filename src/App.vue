@@ -19,6 +19,9 @@ import './christmas.css';
 import TeamPage from './TeamPage.vue';
 import TeamAdmin from './TeamAdmin.vue';
 import Testimonials from './Testimonials.vue';
+import AmbientMusic from './AmbientMusic.vue';
+import MusicAdmin from './MusicAdmin.vue';
+import './music.css';
 import TestimonialsAdmin from './TestimonialsAdmin.vue';
 import './testimonials.css';
 import './team.css';
@@ -54,7 +57,9 @@ const defaults={business_name:'Yanbal con Andrea',intro:'Descubre tu belleza, a 
 const settings=reactive({...defaults}); const config=reactive({...defaults});
 const appearance=reactive({...appearanceDefaults});
 const appearanceError=ref('');
-const season=ref(null),team=ref(null);
+const season=ref(null),team=ref(null),music=ref(null);
+async function loadMusic(){try{music.value=await request('/api/music');}catch{music.value=null;}}
+function musicSaved(){loadMusic();}
 const pages=computed(()=>team.value?.enabled?[...basePages,{path:'/equipo',label:'Únete al equipo'}]:basePages);
 async function loadTeam(){try{team.value=await request('/api/team');}catch{team.value=null;}}
 function teamSaved(v){team.value=v;}
@@ -169,6 +174,7 @@ const adminNav=[
   {key:'banners',label:'Portada y destacados',icon:'view_carousel'},
   {key:'appearance',label:'Personalización',icon:'palette'},
   {key:'season',label:'Diseño de temporada',icon:'celebration'},
+  {key:'music',label:'Música ambiental',icon:'music_note'},
   {key:'team',label:'Equipo de Andrea',icon:'groups'},
   {key:'testimonials',label:'Testimonios y valoraciones',icon:'reviews'},
   {key:'campaigns',label:'Gestionar campañas',icon:'event_note'},
@@ -252,8 +258,8 @@ function toggleInquiry(p){const id=String(p.id);if(isSaved(p)){delete inquiryPho
 const inquiryLink=computed(()=>{if(!settings.whatsapp||!inquiryItems.value.length||!publicLoaded.value)return '';const lines=inquiryItems.value.map((p,i)=>(i+1)+'. '+p.title+' — '+productShareLink(p,savedIndex(p)));const note=inquiryNote.value.trim();return 'https://wa.me/'+settings.whatsapp+'?text='+encodeURIComponent('Hola Andrea, me interesan estos productos:\n'+lines.join('\n')+'\n\n¿Me puedes informar sobre disponibilidad y precios?'+(note?'\n'+note:''));});
 watch(admin,v=>{if(v)inquiryOpen.value=false;});
 async function request(path,options={},secure=false){const headers=new Headers(options.headers||{});if(secure)headers.set('Authorization',`Bearer ${token.value}`);let response;try{response=await fetch(API+path,{...options,headers});}catch{throw Error('No se pudo conectar con el servidor. Verifica la conexión.');}if(response.status===401&&secure){logout();throw Error('Tu sesión ha terminado. Ingresa nuevamente.');}if(!response.ok){let d;try{d=await response.json();}catch{}throw Error(d?.error||'No se pudo completar la operación.');}return response.status===204?null:response.json();}
-async function loadPublic(){loading.value=true;failure.value='';try{const [s,p]=await Promise.all([request('/api/settings'),request('/api/posts')]);Object.assign(settings,s);posts.value=p;publicLoaded.value=true;inquiryIds.value=inquiryIds.value.filter(id=>p.some(x=>String(x.id)===id&&x.kind!=='news'));await Promise.all([loadBanners(),loadAppearance(),loadSeason(),loadTeam()]);}catch(e){failure.value=e.message;}finally{loading.value=false;}}
-async function loadAdmin(){adminLoading.value=true;try{adminPosts.value=await request('/api/admin/posts',{},true);Object.assign(config,await request('/api/settings'));await Promise.all([loadAppearance(),loadSeason(),loadTeam()]);}catch(e){failure.value=e.message;}finally{adminLoading.value=false;}}
+async function loadPublic(){loading.value=true;failure.value='';try{const [s,p]=await Promise.all([request('/api/settings'),request('/api/posts')]);Object.assign(settings,s);posts.value=p;publicLoaded.value=true;inquiryIds.value=inquiryIds.value.filter(id=>p.some(x=>String(x.id)===id&&x.kind!=='news'));await Promise.all([loadBanners(),loadAppearance(),loadSeason(),loadTeam(),loadMusic()]);}catch(e){failure.value=e.message;}finally{loading.value=false;}}
+async function loadAdmin(){adminLoading.value=true;try{adminPosts.value=await request('/api/admin/posts',{},true);Object.assign(config,await request('/api/settings'));await Promise.all([loadAppearance(),loadSeason(),loadTeam(),loadMusic()]);}catch(e){failure.value=e.message;}finally{adminLoading.value=false;}}
 async function login(){busy.value=true;failure.value='';try{const result=await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:password.value})});token.value=result.token;sessionStorage.setItem('andrea_session',token.value);password.value='';await loadAdmin();}catch(e){failure.value=e.message;}finally{busy.value=false;}}
 function logout(){token.value='';sessionStorage.removeItem('andrea_session');adminPosts.value=[];editing.value=false;tab.value='dashboard';mobileMenu.value=false;releasePreview();notice.value='';}
 function releasePreview(){for(const item of gallery.value)if(item.file)URL.revokeObjectURL(item.url);gallery.value=[];dragging.value=false;videoChoice.value=null;videoAction.value='keep';mediaPicker.value='';}
@@ -309,6 +315,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
 <template>
 <header class="header"><a href="/" class="brand" @click.prevent="go('/')"><img class="brand-logo" :class="{'custom-brand-logo':appearance.custom_logo}" :src="appearance.logo_url" :alt="settings.business_name" @error="logoFallback"><span v-if="appearance.brand_suffix||appearance.tagline" class="brand-name">{{appearance.brand_suffix}}<small v-if="appearance.tagline">{{appearance.tagline}}</small></span></a><nav v-if="!admin" aria-label="Navegación principal"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{current:route===page.path}" :aria-current="route===page.path?'page':undefined" @click.prevent="go(page.path)">{{page.label}}</a><a v-if="wa()" class="nav-contact" :href="wa()" target="_blank" rel="noopener">WhatsApp ↗</a><button type="button" class="inquiry-nav" @click="inquiryOpen=true" aria-label="Abrir mi lista de consulta"><q-icon name="favorite_border" size="21px"/><span>Mi lista</span><b v-if="inquiryIds.length">{{inquiryIds.length}}</b></button></nav><button v-else class="outline" @click="go('/')">Ver página ↗</button></header>
 <PwaInstall :admin="admin" :editing="editing||busy||mediaBusy"/>
+<AmbientMusic v-if="!admin&&music?.active&&music.audio_url" :config="music" :route="route" :blocked="!pwaOnline||route==='/reels'||!!selected||inquiryOpen"/>
 <main v-if="!admin" v-show="pwaOnline" :class="{'christmas-public':season?.active&&season.decor_enabled!==false}"><nav class="inquiry-mobile-nav" aria-label="Navegación móvil"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{active:route===page.path}" @click.prevent="go(page.path)">{{page.label}}</a></nav><div class="inquiry-sr" role="status" aria-live="polite">{{inquiryStatus}}</div>
 <ChristmasDecor v-if="season?.active&&season.decor_enabled!==false" :season="season" :motion="appearance.motion" :compact="route==='/reels'||route==='/revista'||productRoute"/>
 <template v-if="route==='/'">
@@ -358,12 +365,12 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <div class="admin-side-brand"><span class="admin-monogram">A</span><div><strong>Andrea</strong><small>Gestión de contenido</small></div></div>
   <div class="admin-nav-caption">MI ESPACIO</div>
   <q-list class="admin-navigation"><q-item v-for="item in adminNav" :key="item.key" clickable :active="tab===item.key" active-class="admin-nav-active" @click="switchAdmin(item.key)"><q-item-section avatar><q-icon :name="item.icon" size="21px"/></q-item-section><q-item-section>{{item.label}}</q-item-section></q-item></q-list>
-  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.4.0</small></div>
+  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.4.1</small></div>
  </aside>
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
   <div class="admin-toolbar"><div class="admin-breadcrumb"><q-btn class="admin-mobile-toggle" flat round dense icon="menu" aria-label="Abrir menú" @click="mobileMenu=!mobileMenu"/><span>Administración</span><q-icon name="chevron_right"/><strong>{{activeModule.label}}</strong></div><q-btn flat round icon="refresh" aria-label="Actualizar datos" :loading="adminLoading" :disable="busy||editing" @click="loadAdmin"/><q-btn outline no-caps icon="logout" label="Salir" class="admin-desktop-exit" @click="logout"/></div>
-  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&tab!=='trash'&&tab!=='security'&&tab!=='reels'&&tab!=='season'&&tab!=='team'&&tab!=='testimonials'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
+  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&tab!=='trash'&&tab!=='security'&&tab!=='reels'&&tab!=='season'&&tab!=='team'&&tab!=='testimonials'&&tab!=='music'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
   <q-linear-progress v-if="adminLoading||busy" indeterminate color="primary" class="admin-loading"/>
   <p v-if="failure" role="alert" class="error">{{failure}}</p><p v-if="notice" role="status" class="success">{{notice}}</p>
   <template v-if="tab==='dashboard'">
@@ -378,6 +385,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <AnalyticsAdmin v-else-if="tab==='analytics'" :request="request"/>
   <section v-else-if="tab==='magazine'" class="admin-surface magazine-admin"><div class="magazine-admin-header"><div><h2>Tu revista digital</h2><p>Se genera con los productos y promociones visibles. Para cambiar el contenido, edita tus publicaciones. Los borradores y recuerdos no se incluyen.</p></div><a class="outline" href="/revista" target="_blank" rel="noopener noreferrer">Abrir revista pública ↗</a></div><p v-if="adminLoading">Cargando publicaciones…</p><DigitalCatalog v-else :items="adminMagazinePosts" :brand="settings.business_name" :logo="appearance.logo_url" :tagline="appearance.tagline" :accent="appearance.accent" :dark="appearance.dark" :background="appearance.background" preview/></section>
   <MediaLibrary v-else-if="tab==='media'" :request="request" @working="mediaBusy=$event"/>
+  <MusicAdmin v-else-if="tab==='music'" :request="request" @saved="musicSaved" @working="busy=$event"/>
   <TestimonialsAdmin v-else-if="tab==='testimonials'" :request="request" :api="API" :token="token" @working="busy=$event"/>
   <TeamAdmin v-else-if="tab==='team'" :request="request" :current="team" @saved="teamSaved" @working="busy=$event" @reload="loadTeam"/>
   <SeasonAdmin v-else-if="tab==='season'" :request="request" :current="season" @saved="seasonSaved" @working="busy=$event" @reload="loadSeason"/>
