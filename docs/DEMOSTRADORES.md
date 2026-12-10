@@ -1,0 +1,3 @@
+# Demostradores
+
+Administración → Demostradores: editar o crear una referencia, subir foto PNG/WebP (1 MB), importar ZIP de hasta 32 fotografías identificadas por los primeros cinco dígitos del nombre, publicar/ocultar individualmente o en lote. El importador conserva los bytes originales y rechaza códigos desconocidos, duplicados o archivos corruptos. La ubicación se controla por separado para Inicio y Catálogo. Los visitantes abren una galería filtrable con consultas por WhatsApp, sin tarifas privadas. Las fotos públicas corresponden exclusivamente a referencias publicadas y sección habilitada. Las tarifas para consultoras permanecen autenticadas. No se modifica el catálogo comercial ni se crean precios públicos.
