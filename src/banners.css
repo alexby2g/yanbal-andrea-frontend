@@ -5,3 +5,6 @@
 @media(max-width:1000px){.banner-editor-grid{grid-template-columns:1fr}.banner-admin-row{flex-wrap:wrap}.banner-row-actions{margin-left:auto}}
 @media(max-width:780px){.dynamic-banner-home,.dynamic-banner-catalog{min-height:0;padding:14px 16px}.banner-visual{aspect-ratio:1.65;max-height:320px;transform:none}.banner-visual img{transform:none!important}.banner-caption{padding:14px 12px 10px}.banner-caption p{font-size:12px}.banner-caption strong{font-size:21px}.banner-admin-row>img{width:90px;height:65px}.banner-row-actions{width:100%;justify-content:flex-end}.home-promo .related-track{grid-auto-columns:46%}}
 @media(prefers-reduced-motion:reduce){.banner-visual,.banner-visual img,.editorial-product-image img,.banner-fade-enter-active,.banner-fade-leave-active{transition:none!important;transform:none!important}}
+
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.product-image img,.memory-image img{transition:transform .25s ease}.product-image:hover img,.memory-image:hover img{transform:perspective(700px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)) scale(1.035)}}
+@media(prefers-reduced-motion:reduce){.product-image img,.memory-image img{transition:none!important;transform:none!important}}
