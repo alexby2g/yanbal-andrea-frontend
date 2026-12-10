@@ -10,7 +10,7 @@ const product=computed(()=>products.value.find(p=>String(p.id)===id.value)),phot
 let seq=0,localUrl='',timer=null,alive=true;
 function release(){if(localUrl)URL.revokeObjectURL(localUrl);localUrl='';local.value=null;}
 watch(products,p=>{if(!p.some(x=>String(x.id)===id.value))id.value=String(p[0]?.id||'');},{immediate:true});
-watch(id,()=>{release();photo.value=0;headline.value=product.value?.title||'';});
+watch(id,()=>{release();photo.value=0;headline.value=product.value?.title||'';},{immediate:true});
 function pick(e){const f=e.target.files?.[0];e.target.value='';if(!f)return;if(f.size>5*1048576||!['image/png','image/jpeg','image/webp'].includes(f.type)){error.value='Selecciona JPG, PNG o WebP de hasta 5 MB.';return;}release();localUrl=URL.createObjectURL(f);local.value=localUrl;}
 function loadImage(url){return new Promise((resolve,reject)=>{const img=new Image();const timeout=setTimeout(()=>{img.src='';reject(Error('La imagen tardó demasiado en cargar.'));},12000);img.onload=()=>{clearTimeout(timeout);resolve(img);};img.onerror=()=>{clearTimeout(timeout);reject(Error('No se pudo cargar la foto. Prueba otra o usa una copia local.'));};img.src=url;});}
 function textBlock(ctx,text,x,y,w,h,{size=60,min=26,color='#333',family='Georgia',weight='400',align='left'}={}){
@@ -18,7 +18,7 @@ function textBlock(ctx,text,x,y,w,h,{size=60,min=26,color='#333',family='Georgia
  fs=Math.max(fs,min);ctx.font=weight+' '+fs+'px '+family;const max=Math.max(1,Math.floor(h/(fs*1.18)));if(lines.length>max){lines=lines.slice(0,max);let last=lines[max-1];while(last&&ctx.measureText(last+'…').width>w)last=last.slice(0,-1);lines[max-1]=last+'…';}
  ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='top';lines.forEach((line,i)=>ctx.fillText(line,x,y+i*fs*1.18));ctx.textAlign='left';
 }
-async function render(){const own=++seq;ready.value=false;error.value='';if(!product.value||!canvas.value)return;busy.value=true;try{
+async function render(){const own=++seq;ready.value=false;error.value='';if(!product.value||!canvas.value){busy.value=false;return;}busy.value=true;try{
  let image;const url=local.value||imagePath(photos.value[photo.value],location.origin);image=await loadImage(url);
  if(!alive||own!==seq)return;
  const f=formats[format.value],t=themes[theme.value],c=canvas.value;c.width=f.width;c.height=f.height;const ctx=c.getContext('2d');const W=c.width,H=c.height,wide=format.value==='banner',story=format.value==='story',pad=wide?48:66;
@@ -32,7 +32,7 @@ async function render(){const own=++seq;ready.value=false;error.value='';if(!pro
  textBlock(ctx,headline.value,tx,ty,tw,th,{size:wide?48:story?82:58,min:28,color:t.ink,weight:'500'});
  textBlock(ctx,caption.value,tx,ty+th+12,tw,wide?100:story?105:74,{size:wide?27:story?38:29,min:20,color:t.ink,family:'Arial'});
  const ctaY=wide?H-pad-62:story?H-pad-115:H-pad-62;ctx.fillStyle=t.accent;ctx.fillRect(tx,ctaY,tw,wide?52:story?74:52);
- textBlock(ctx,cta.value,tx+14,ctaY+10,tw-28,wide?35:story?54:35,{size:wide?24:story?36:25,min:18,color:'#ffffff',family:'Arial',weight:'600'});
+ textBlock(ctx,cta.value,tx+14,ctaY+10,tw-28,wide?35:story?54:35,{size:wide?24:story?36:25,min:18,color:['christmas','gold'].includes(theme.value)?'#30271e':'#ffffff',family:'Arial',weight:'600'});
  if(story)textBlock(ctx,'yambalcontigo.vercel.app',tx,H-pad-28,tw,28,{size:24,min:20,color:t.ink,family:'Arial'});
  // Ensure the source can be exported, not just displayed in a tainted canvas.
  ctx.getImageData(0,0,1,1);ready.value=true;
