@@ -42,6 +42,10 @@
     {
       "source": "/equipo",
       "destination": "/api/seo-page?section=equipo"
+    },
+    {
+      "source": "/regalos",
+      "destination": "/index.html"
     }
   ],
   "headers": [
