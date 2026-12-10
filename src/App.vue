@@ -95,6 +95,7 @@ const seasonStyle=computed(()=>season.value?.active?seasonalVars(season.value,ap
 async function loadAppearance(){try{Object.assign(appearance,appearanceDefaults,await request('/api/appearance'));appearanceError.value='';}catch(e){appearanceError.value=e.message;}}
 function appearanceSaved(data){Object.assign(appearance,appearanceDefaults,data);settings.intro=data.welcome_title;config.intro=data.welcome_title;appearanceError.value='';}
 const logoFallback=e=>{if(!e.target.src.endsWith('/brand/yanbal.webp'))e.target.src='/brand/yanbal.webp';};
+const publicLoaded=ref(false);
 const posts=ref([]),adminPosts=ref([]),loading=ref(false),busy=ref(false),notice=ref(''),failure=ref(''),search=ref(''),filter=ref(new URLSearchParams(location.search).get('tipo')==='promotion'?'promotion':'all'),category=ref('Todas'),selected=ref(null);
 const admin=ref(location.pathname==='/admin'),token=ref(sessionStorage.getItem('andrea_session')||''),tab=ref('dashboard'),email=ref(''),password=ref('');
 const analytics=createAnalytics(API,()=>!admin.value&&!token.value);
@@ -272,7 +273,7 @@ function inquiryText(post,i=0){return 'Hola Andrea, quiero información sobre '+
 function wa(post,i=0){return settings.whatsapp?'https://wa.me/'+settings.whatsapp+'?text='+encodeURIComponent(post?inquiryText(post,i):'Hola Andrea, quiero conocer las novedades y productos.'):'';}
 const inquiryOpen=ref(false),inquiryNote=ref(''),inquiryStatus=ref('');
 function storedSelection(){try{const ids=JSON.parse(localStorage.getItem('andrea_inquiry_v1')||'[]');return Array.isArray(ids)?[...new Set(ids.filter(x=>typeof x==='string'&&/^\d{1,18}$/.test(x)))].slice(0,20):[];}catch{return [];}}
-const inquiryIds=ref(storedSelection()),publicLoaded=ref(false);
+const inquiryIds=ref(storedSelection());
 watch([admin,route,pwaOnline,assistant],()=>{if(admin.value||!pwaOnline.value||!assistant.value?.enabled||route.value==='/reels')assistantOpen.value=false;});
 watch(inquiryOpen,v=>{if(v)assistantOpen.value=false;});
 function storedPhotos(){try{const x=JSON.parse(localStorage.getItem('andrea_inquiry_photos_v1')||'{}');return Object.fromEntries(Object.entries(x||{}).filter(([k,v])=>/^\d{1,18}$/.test(k)&&Number.isInteger(v)&&v>=0&&v<8));}catch{return {};}}
@@ -289,7 +290,7 @@ watch(admin,v=>{if(v)inquiryOpen.value=false;});
 async function request(path,options={},secure=false){
  const session=secure?token.value:'';const headers=new Headers(options.headers||{});
  if(secure){if(!session)throw Error('Inicia sesión nuevamente.');headers.set('Authorization',`Bearer ${session}`);}
- let response;try{const signal=options.signal||(!secure&&(!options.method||options.method==='GET')?AbortSignal.timeout(25000):undefined);response=await fetch(API+path,{...options,headers,signal,cache:'no-store'});}catch{throw Error('No se pudo conectar con el servidor. Verifica la conexión.');}
+ let response;try{const signal=options.signal||(!secure&&(!options.method||options.method==='GET')&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(25000):undefined);response=await fetch(API+path,{...options,headers,signal,cache:'no-store'});}catch{throw Error('No se pudo conectar con el servidor. Verifica la conexión.');}
  if(secure&&session!==token.value)throw Error('La sesión cambió. Recarga el módulo.');
  if(response.status===401&&secure){logout();failure.value='Tu sesión ha terminado. Ingresa nuevamente.';throw Error(failure.value);}
  if(!response.ok){let d;try{d=await response.json();}catch{}throw Object.assign(Error(d?.error||'No se pudo completar la operación.'),{status:response.status});}
