@@ -62,6 +62,18 @@
       ]
     },
     {
+      "name": "Videos con Andrea",
+      "short_name": "Videos",
+      "url": "/reels",
+      "icons": [
+        {
+          "src": "/app-icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Administración",
       "short_name": "Panel",
       "url": "/admin",

@@ -10,7 +10,7 @@ const daily=computed(()=>data.value?.daily||[]);
 const maximum=computed(()=>Math.max(1,...daily.value.map(x=>Math.max(num(x.views),num(x.clicks)))));
 const x=i=>40+(daily.value.length>1?i*640/(daily.value.length-1):0),y=v=>155-num(v)*130/maximum.value;
 const path=k=>daily.value.map((r,i)=>(i?'L':'M')+x(i)+' '+y(r[k])).join(' ');
-const pages=computed(()=>Object.entries(data.value?.pages||{}).map(([k,n])=>({label:({home:'Inicio',catalog:'Catálogo',magazine:'Revista',memories:'Recuerdos',product:'Fichas de producto',other:'Otras páginas'})[k]||k,n:num(n)})).sort((a,b)=>b.n-a.n));
+const pages=computed(()=>Object.entries(data.value?.pages||{}).map(([k,n])=>({label:({home:'Inicio',catalog:'Catálogo',magazine:'Revista',memories:'Recuerdos',reels:'Videos y Reels',product:'Fichas de producto',other:'Otras páginas'})[k]||k,n:num(n)})).sort((a,b)=>b.n-a.n));
 const top=computed(()=>[...(data.value?.products||[])].sort((a,b)=>num(b.inquiries)-num(a.inquiries)||num(b.views)-num(a.views)));
 const photoRows=computed(()=>data.value?.photos||[]);
 const empty=computed(()=>!cards.value.some(x=>x.value));

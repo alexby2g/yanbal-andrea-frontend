@@ -30,6 +30,10 @@
     {
       "source": "/revista",
       "destination": "/index.html"
+    },
+    {
+      "source": "/reels",
+      "destination": "/index.html"
     }
   ],
   "headers": [
