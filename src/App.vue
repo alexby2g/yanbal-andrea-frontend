@@ -13,7 +13,9 @@ const CampaignManager=lazyModule(()=>import('./CampaignManager.vue'));
 const SecurityAdmin=lazyModule(()=>import('./SecurityAdmin.vue'));
 const ReelsFeed=lazyModule(()=>import('./ReelsFeed.vue'));
 const ReelsAdmin=lazyModule(()=>import('./ReelsAdmin.vue'));
-const SeasonAdmin=lazyModule(()=>import('./SeasonAdmin.vue'));
+const SeasonAdmin=lazyModule(()=>import('./SeasonManager.vue'));
+import { seasonalVars } from './season-themes.js';
+import './season-profiles.css';
 import SeasonHero from './SeasonHero.vue';
 import './season.css';
 import ChristmasDecor from './ChristmasDecor.vue';
@@ -68,7 +70,8 @@ function teamSaved(v){team.value=v;}
 const teamContact=computed(()=>team.value?.enabled&&settings.whatsapp?'https://wa.me/'+settings.whatsapp+'?text='+encodeURIComponent(team.value.contact_message):'');
 
 async function loadSeason(){try{season.value=await request('/api/season');}catch{season.value=null;}}
-function seasonSaved(value){season.value=value;}
+function seasonSaved(){loadPublic();}
+const seasonStyle=computed(()=>season.value?.active?seasonalVars(season.value,appearance):{});
 
 async function loadAppearance(){try{Object.assign(appearance,appearanceDefaults,await request('/api/appearance'));appearanceError.value='';}catch(e){appearanceError.value=e.message;}}
 function appearanceSaved(data){Object.assign(appearance,appearanceDefaults,data);settings.intro=data.welcome_title;config.intro=data.welcome_title;appearanceError.value='';}
@@ -175,7 +178,7 @@ const adminNav=[
   {key:'dashboard',label:'Resumen',icon:'dashboard'},
   {key:'banners',label:'Portada y destacados',icon:'view_carousel'},
   {key:'appearance',label:'Personalización',icon:'palette'},
-  {key:'season',label:'Diseño de temporada',icon:'celebration'},
+  {key:'season',label:'Temporadas y diseños',icon:'celebration'},
   {key:'music',label:'Música ambiental',icon:'music_note'},
   {key:'team',label:'Equipo de Andrea',icon:'groups'},
   {key:'testimonials',label:'Testimonios y valoraciones',icon:'reviews'},
@@ -349,7 +352,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
 <header class="header"><a href="/" class="brand" @click.prevent="go('/')"><img class="brand-logo" :class="{'custom-brand-logo':appearance.custom_logo}" :src="appearance.logo_url" :alt="settings.business_name" @error="logoFallback"><span v-if="appearance.brand_suffix||appearance.tagline" class="brand-name">{{appearance.brand_suffix}}<small v-if="appearance.tagline">{{appearance.tagline}}</small></span></a><nav v-if="!admin" aria-label="Navegación principal"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{current:route===page.path}" :aria-current="route===page.path?'page':undefined" @click.prevent="go(page.path)">{{page.label}}</a><a v-if="wa()" class="nav-contact" :href="wa()" target="_blank" rel="noopener">WhatsApp ↗</a><button type="button" class="inquiry-nav" @click="inquiryOpen=true" aria-label="Abrir mi lista de consulta"><q-icon name="favorite_border" size="21px"/><span>Mi lista</span><b v-if="inquiryIds.length">{{inquiryIds.length}}</b></button></nav><button v-else class="outline" @click="go('/')">Ver página ↗</button></header>
 <PwaInstall :admin="admin" :editing="editing||busy||mediaBusy"/>
 <AmbientMusic v-if="!admin&&music?.active&&music.audio_url" :config="music" :route="route" :blocked="!pwaOnline||route==='/reels'||!!selected||inquiryOpen"/>
-<main v-if="!admin" v-show="pwaOnline" :class="{'christmas-public':season?.active&&season.decor_enabled!==false}"><nav class="inquiry-mobile-nav" aria-label="Navegación móvil"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{active:route===page.path}" @click.prevent="go(page.path)">{{page.label}}</a></nav><div class="inquiry-sr" role="status" aria-live="polite">{{inquiryStatus}}</div>
+<main v-if="!admin" v-show="pwaOnline" :class="{'christmas-public':season?.active&&season.decor_enabled!==false,'season-themed':season?.active&&season.theme&&season.theme!=='christmas'}" :style="seasonStyle"><nav class="inquiry-mobile-nav" aria-label="Navegación móvil"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{active:route===page.path}" @click.prevent="go(page.path)">{{page.label}}</a></nav><div class="inquiry-sr" role="status" aria-live="polite">{{inquiryStatus}}</div>
 <ChristmasDecor v-if="season?.active&&season.decor_enabled!==false" :season="season" :motion="appearance.motion" :compact="route==='/reels'||route==='/revista'||productRoute"/>
 <template v-if="route==='/'">
 <SeasonHero v-if="season?.active" :season="season" :motion="appearance.motion" :autoplay="appearance.autoplay" :contact="wa()" @navigate="go"/>
@@ -365,7 +368,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
 </template>
 <template v-if="route==='/recuerdos'"><section class="page-banner story-banner"><span class="eyebrow">EL CAMINO DE ANDREA</span><h1>{{appearance.memories_title}}</h1><p>{{appearance.memories_description}}</p></section><section class="wrap"><div class="section-heading"><div><span class="eyebrow">NUESTRO ÁLBUM</span><h2>Historias para compartir</h2></div><select v-model="memoryFilter" class="story-filter" aria-label="Filtrar recuerdos"><option>Todas</option><option v-for="c in memoryCategories" :key="c">{{c}}</option></select></div><p v-if="failure" class="error">{{failure}} <button class="text-button" @click="loadPublic">Reintentar</button></p><div v-else-if="loading" class="empty">Cargando historias…</div><div v-else-if="!memoryItems.length" class="empty"><span>✧</span><h3>Todavía no hay publicaciones en esta sección</h3><p>Los próximos recuerdos y anuncios aparecerán aquí.</p></div><div v-else class="memory-grid"><article v-for="p in memoryItems" :key="p.id" class="memory-card"><button v-tilt class="memory-image" @click="openPost(p)"><img v-if="p.image_url" :src="p.image_url" :alt="p.title" loading="lazy" decoding="async"><span v-else>✦</span><span v-if="p.video_url" class="media-video-badge"><q-icon name="play_circle" size="17px"/> Video</span><span v-if="imageCount(p)>1" class="photo-count"><q-icon name="collections" size="14px"/> {{imageCount(p)}} fotos</span></button><div class="memory-body"><small>{{p.category}} · {{dateLabel(p.created_at)}}</small><h3>{{p.title}}</h3><p class="description">{{p.description}}</p><button class="text-link" @click="openPost(p)">Leer historia →</button></div></article></div></section></template>
 <template v-if="route==='/catalogo'">
-<div v-if="season?.active" class="season-catalog-strip"><span>✦ Navidad con Andrea</span><strong>{{season.title}}</strong><a href="/catalogo?tipo=promotion" @click.prevent="go('/catalogo?tipo=promotion')">Ver novedades →</a></div><section class="catalog-editorial"><div class="catalog-editorial-text"><span class="eyebrow">LA COLECCIÓN · YANBAL CON ANDREA</span><h1>{{appearance.catalog_title}}</h1><p>{{appearance.catalog_description}}</p><a class="catalog-digital" href="/revista" @click.prevent="go('/revista')"><q-icon name="auto_stories" size="21px"/> Abrir revista interactiva <q-icon name="arrow_outward"/></a></div><BannerCarousel :items="catalogBanners" :resolve-link="bannerHref" @navigate="go" :auto="appearance.autoplay" :motion="appearance.motion" variant="catalog"/></section>
+<div v-if="season?.active" class="season-catalog-strip"><span>✦ {{season.kicker||season.name||'Temporada especial'}}</span><strong>{{season.title}}</strong><a href="/catalogo?tipo=promotion" @click.prevent="go('/catalogo?tipo=promotion')">Ver novedades →</a></div><section class="catalog-editorial"><div class="catalog-editorial-text"><span class="eyebrow">LA COLECCIÓN · YANBAL CON ANDREA</span><h1>{{appearance.catalog_title}}</h1><p>{{appearance.catalog_description}}</p><a class="catalog-digital" href="/revista" @click.prevent="go('/revista')"><q-icon name="auto_stories" size="21px"/> Abrir revista interactiva <q-icon name="arrow_outward"/></a></div><BannerCarousel :items="catalogBanners" :resolve-link="bannerHref" @navigate="go" :auto="appearance.autoplay" :motion="appearance.motion" variant="catalog"/></section>
 <section id="catalogo" class="catalog wrap modern-catalog"><div class="catalog-head"><div><span class="eyebrow">ENCUENTRA TU ESENCIA</span><h2>Explora la colección</h2></div><span class="catalog-total">{{sortedCatalog.length}} producto(s)</span></div>
 <div class="catalog-toolbar"><div class="catalog-tabs"><button v-for="(label,key) in {all:'Todo',product:'Productos',promotion:'Promociones'}" :key="key" :class="{active:filter===key}" @click="filter=key">{{label}}</button></div><label class="catalog-search"><q-icon name="search" size="22px"/><input v-model="search" placeholder="Buscar en la colección" aria-label="Buscar productos"></label><select v-model="catalogSort" aria-label="Orden de productos"><option value="recommended">Recomendados</option><option value="new">Más recientes</option><option value="name">Nombre A–Z</option></select></div>
 <div class="catalog-categories" aria-label="Categorías"><button v-for="c in ['Todas',...categories]" :key="c" :class="{active:category===c}" @click="category=c">{{c}}</button></div>
@@ -398,7 +401,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <div class="admin-side-brand"><span class="admin-monogram">A</span><div><strong>Andrea</strong><small>Gestión de contenido</small></div></div>
   <div class="admin-nav-caption">MI ESPACIO</div>
   <q-list class="admin-navigation"><q-item v-for="item in adminNav" :key="item.key" clickable :active="tab===item.key" active-class="admin-nav-active" @click="switchAdmin(item.key)"><q-item-section avatar><q-icon :name="item.icon" size="21px"/></q-item-section><q-item-section>{{item.label}}</q-item-section></q-item></q-list>
-  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.5.0</small></div>
+  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.6.0</small></div>
  </aside>
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
@@ -421,7 +424,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <MusicAdmin v-else-if="tab==='music'" :request="request" @saved="musicSaved" @working="busy=$event"/>
   <TestimonialsAdmin v-else-if="tab==='testimonials'" :request="request" :api="API" :token="token" @working="busy=$event"/>
   <TeamAdmin v-else-if="tab==='team'" :request="request" :current="team" @saved="teamSaved" @working="busy=$event" @reload="loadTeam"/>
-  <SeasonAdmin v-else-if="tab==='season'" :request="request" :current="season" @saved="seasonSaved" @working="busy=$event" @reload="loadSeason"/>
+  <SeasonAdmin v-else-if="tab==='season'" :request="request" @saved="seasonSaved" @working="busy=$event"/>
   <ReelsAdmin v-else-if="tab==='reels'" :request="request" :posts="adminPosts" :loading="adminLoading" @working="busy=$event" @changed="loadAdmin();loadPublic()" @edit="editFromDashboard" @create="quickCreate('news')"/>
   <SecurityAdmin v-else-if="tab==='trash'||tab==='security'" :key="tab" :mode="tab" :request="request" @changed="loadAdmin();loadPublic()" @working="busy=$event" @signed-out="logout();failure='Contraseña actualizada. Ingresa con tu nueva contraseña.'"/>
   <CampaignManager v-else-if="tab==='campaigns'" :request="request" :posts="adminPosts" :posts-loading="adminLoading" @changed="loadAdmin();loadPublic()" @working="busy=$event"/>
