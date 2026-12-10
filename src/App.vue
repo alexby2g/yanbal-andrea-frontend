@@ -14,6 +14,8 @@ import ReelsAdmin from './ReelsAdmin.vue';
 import SeasonAdmin from './SeasonAdmin.vue';
 import SeasonHero from './SeasonHero.vue';
 import './season.css';
+import ChristmasDecor from './ChristmasDecor.vue';
+import './christmas.css';
 import TeamPage from './TeamPage.vue';
 import TeamAdmin from './TeamAdmin.vue';
 import './team.css';
@@ -303,7 +305,8 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
 <template>
 <header class="header"><a href="/" class="brand" @click.prevent="go('/')"><img class="brand-logo" :class="{'custom-brand-logo':appearance.custom_logo}" :src="appearance.logo_url" :alt="settings.business_name" @error="logoFallback"><span v-if="appearance.brand_suffix||appearance.tagline" class="brand-name">{{appearance.brand_suffix}}<small v-if="appearance.tagline">{{appearance.tagline}}</small></span></a><nav v-if="!admin" aria-label="Navegación principal"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{current:route===page.path}" :aria-current="route===page.path?'page':undefined" @click.prevent="go(page.path)">{{page.label}}</a><a v-if="wa()" class="nav-contact" :href="wa()" target="_blank" rel="noopener">WhatsApp ↗</a><button type="button" class="inquiry-nav" @click="inquiryOpen=true" aria-label="Abrir mi lista de consulta"><q-icon name="favorite_border" size="21px"/><span>Mi lista</span><b v-if="inquiryIds.length">{{inquiryIds.length}}</b></button></nav><button v-else class="outline" @click="go('/')">Ver página ↗</button></header>
 <PwaInstall :admin="admin" :editing="editing||busy||mediaBusy"/>
-<main v-if="!admin" v-show="pwaOnline"><nav class="inquiry-mobile-nav" aria-label="Navegación móvil"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{active:route===page.path}" @click.prevent="go(page.path)">{{page.label}}</a></nav><div class="inquiry-sr" role="status" aria-live="polite">{{inquiryStatus}}</div>
+<main v-if="!admin" v-show="pwaOnline" :class="{'christmas-public':season?.active&&season.decor_enabled!==false}"><nav class="inquiry-mobile-nav" aria-label="Navegación móvil"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{active:route===page.path}" @click.prevent="go(page.path)">{{page.label}}</a></nav><div class="inquiry-sr" role="status" aria-live="polite">{{inquiryStatus}}</div>
+<ChristmasDecor v-if="season?.active&&season.decor_enabled!==false" :season="season" :motion="appearance.motion" :compact="route==='/reels'||route==='/revista'||productRoute"/>
 <template v-if="route==='/'">
 <SeasonHero v-if="season?.active" :season="season" :motion="appearance.motion" :autoplay="appearance.autoplay" :contact="wa()" @navigate="go"/>
 <section class="hero welcome-hero" :class="{'season-original-hero':season?.active}"><div class="hero-text"><span v-if="appearance.welcome_kicker" class="eyebrow">{{appearance.welcome_kicker}}</span><h1>{{appearance.revision?appearance.welcome_title:settings.intro}}</h1><p>{{appearance.welcome_description}}</p><div class="actions"><a class="primary" href="/catalogo" @click.prevent="go('/catalogo')">{{appearance.catalog_button}} ↗</a><a class="outline" href="/recuerdos" @click.prevent="go('/recuerdos')">{{appearance.memories_button}} →</a></div></div><BannerCarousel :items="homeBanners" :resolve-link="bannerHref" @navigate="go" :auto="appearance.autoplay" :motion="appearance.motion" variant="home"/></section>
@@ -349,7 +352,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <div class="admin-side-brand"><span class="admin-monogram">A</span><div><strong>Andrea</strong><small>Gestión de contenido</small></div></div>
   <div class="admin-nav-caption">MI ESPACIO</div>
   <q-list class="admin-navigation"><q-item v-for="item in adminNav" :key="item.key" clickable :active="tab===item.key" active-class="admin-nav-active" @click="switchAdmin(item.key)"><q-item-section avatar><q-icon :name="item.icon" size="21px"/></q-item-section><q-item-section>{{item.label}}</q-item-section></q-item></q-list>
-  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.3.0</small></div>
+  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.3.1</small></div>
  </aside>
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
