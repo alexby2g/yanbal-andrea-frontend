@@ -4,6 +4,7 @@ import PhotoGallery from './PhotoGallery.vue';
 import BannerCarousel from './BannerCarousel.vue';
 import BannerAdmin from './BannerAdmin.vue';
 import AppearanceAdmin from './AppearanceAdmin.vue';
+import CampaignImport from './CampaignImport.vue';
 import {appearanceDefaults,themeVars} from './appearance.js';
 import './appearance.css';
 import './gallery.css';
@@ -13,7 +14,7 @@ import './banners.css';
 import './inquiry.css';
 const API=(import.meta.env.VITE_API_URL||'http://localhost:4000').replace(/\/$/,'');
 const types={product:'Producto',promotion:'Promoción',news:'Recuerdo / anuncio'};
-const categories=['Perfumería','Maquillaje','Cuidado facial','Cuidado corporal','Joyería','Otros'];
+const categories=['Perfumería','Maquillaje','Cuidado facial','Cuidado corporal','Joyería','Hogar','Otros'];
 const memoryCategories=['Logros','Recuerdos','Eventos','Anuncios','Historias','Otros'];
 const pages=[{path:'/',label:'Inicio'},{path:'/catalogo',label:'Catálogo'},{path:'/recuerdos',label:'Recuerdos y logros'}];
 const route=ref(location.pathname);
@@ -72,6 +73,7 @@ const adminNav=[
   {key:'dashboard',label:'Resumen',icon:'dashboard'},
   {key:'banners',label:'Portada y destacados',icon:'view_carousel'},
   {key:'appearance',label:'Personalización',icon:'palette'},
+  {key:'campaign',label:'Importar campaña',icon:'drive_folder_upload'},
   {key:'product',label:'Productos',icon:'inventory_2'},
   {key:'promotion',label:'Promociones',icon:'local_offer'},
   {key:'news',label:'Recuerdos y logros',icon:'photo_library'},
@@ -229,12 +231,12 @@ onMounted(()=>{window.addEventListener('popstate',pop);window.addEventListener('
   <div class="admin-side-brand"><span class="admin-monogram">A</span><div><strong>Andrea</strong><small>Gestión de contenido</small></div></div>
   <div class="admin-nav-caption">MI ESPACIO</div>
   <q-list class="admin-navigation"><q-item v-for="item in adminNav" :key="item.key" clickable :active="tab===item.key" active-class="admin-nav-active" @click="switchAdmin(item.key)"><q-item-section avatar><q-icon :name="item.icon" size="21px"/></q-item-section><q-item-section>{{item.label}}</q-item-section></q-item></q-list>
-  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V2.4.0</small></div>
+  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V2.4.1</small></div>
  </aside>
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
   <div class="admin-toolbar"><div class="admin-breadcrumb"><q-btn class="admin-mobile-toggle" flat round dense icon="menu" aria-label="Abrir menú" @click="mobileMenu=!mobileMenu"/><span>Administración</span><q-icon name="chevron_right"/><strong>{{activeModule.label}}</strong></div><q-btn flat round icon="refresh" aria-label="Actualizar datos" :loading="adminLoading" :disable="busy||editing" @click="loadAdmin"/><q-btn outline no-caps icon="logout" label="Salir" class="admin-desktop-exit" @click="logout"/></div>
-  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
+  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
   <q-linear-progress v-if="adminLoading||busy" indeterminate color="primary" class="admin-loading"/>
   <p v-if="failure" role="alert" class="error">{{failure}}</p><p v-if="notice" role="status" class="success">{{notice}}</p>
   <template v-if="tab==='dashboard'">
@@ -246,6 +248,7 @@ onMounted(()=>{window.addEventListener('popstate',pop);window.addEventListener('
    <q-card flat bordered class="admin-surface"><q-card-section><div class="admin-section-title"><h2>Actividad reciente</h2><q-btn flat no-caps color="primary" label="Ver todas" @click="switchAdmin('all')"/></div><p v-if="!recentPosts.length">Todavía no hay publicaciones.</p><div v-for="p in recentPosts" :key="p.id" class="admin-record"><img v-if="p.image_url" :src="p.image_url" :alt="p.title" loading="lazy"><span v-else class="admin-thumb-empty"><q-icon name="image" size="22px"/></span><div class="admin-record-info"><strong>{{p.title}}</strong><small>{{p.category}} · {{dateLabel(p.updated_at)}}</small></div><q-badge rounded :color="p.published?'positive':'grey-7'" :label="p.published?'Publicada':'Borrador'"/><q-btn flat round dense icon="edit" :aria-label="'Editar '+p.title" @click="editFromDashboard(p)"/></div></q-card-section></q-card>
   </template>
   <BannerAdmin v-else-if="tab==='banners'" :request="request" :posts="adminPosts" @changed="loadBanners"/>
+  <CampaignImport v-else-if="tab==='campaign'" :request="request" @changed="loadAdmin();loadPublic()" @working="busy=$event"/>
   <AppearanceAdmin v-else-if="tab==='appearance'" :request="request" :current="appearance" :load-error="appearanceError" :banners="homeBanners" @saved="appearanceSaved" @reload="loadAppearance"/>
   <q-card v-else-if="tab==='settings'" flat bordered class="admin-surface"><q-card-section><h2>Identidad y contacto</h2><p>Los cambios se reflejan en tu página pública.</p><form @submit.prevent="saveSettings"><div class="fields"><label>Nombre comercial<input v-model="config.business_name" maxlength="100" required></label><label>WhatsApp con código de país<input v-model="config.whatsapp" maxlength="20" placeholder="591XXXXXXXX"></label><p class="wide">La frase de bienvenida y el diseño se editan en <button type="button" class="text-button" @click="switchAdmin('appearance')">Personalización</button>.</p><label>Enlace al catálogo digital<input v-model="config.catalog_url" type="url" placeholder="https://…"></label><label>Enlace a Instagram<input v-model="config.instagram_url" type="url" placeholder="https://…"></label></div><q-btn color="primary" unelevated no-caps type="submit" icon="save" label="Guardar configuración" :loading="busy"/></form></q-card-section></q-card>
   <q-card v-else-if="editing" flat bordered class="admin-surface publication-editor">
