@@ -8,6 +8,9 @@ import BannerAdmin from './BannerAdmin.vue';
 import AppearanceAdmin from './AppearanceAdmin.vue';
 import CampaignImport from './CampaignImport.vue';
 import CampaignManager from './CampaignManager.vue';
+import PwaInstall from './PwaInstall.vue';
+import {pwaOnline} from './pwa.js';
+import './pwa.css';
 import './campaigns.css';
 import MediaLibrary from './MediaLibrary.vue';
 import DigitalCatalog from './DigitalCatalog.vue';
@@ -249,6 +252,7 @@ function go(path){if(admin.value&&editing.value&&!window.confirm('¿Salir del ed
 function navigate(isAdmin){go(isAdmin?'/admin':'/');}
 function pop(){route.value=location.pathname;if(route.value==='/catalogo'){filter.value=new URLSearchParams(location.search).get('tipo')==='promotion'?'promotion':'all';category.value='Todas';search.value='';}selected.value=null;admin.value=location.pathname==='/admin';if(admin.value&&token.value)loadAdmin();else if(!admin.value)loadPublic();}
 function esc(e){if(e.key==='Escape')selected.value=null;}
+watch(pwaOnline,online=>{if(!online&&!admin.value){selected.value=null;inquiryOpen.value=false;}else if(online&&!admin.value){loadPublic();}});
 let campaignTimer=null;
 const boliviaDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/La_Paz',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 let lastCampaignDay=boliviaDay();
@@ -257,7 +261,8 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
 </script>
 <template>
 <header class="header"><a href="/" class="brand" @click.prevent="go('/')"><img class="brand-logo" :class="{'custom-brand-logo':appearance.custom_logo}" :src="appearance.logo_url" :alt="settings.business_name" @error="logoFallback"><span v-if="appearance.brand_suffix||appearance.tagline" class="brand-name">{{appearance.brand_suffix}}<small v-if="appearance.tagline">{{appearance.tagline}}</small></span></a><nav v-if="!admin" aria-label="Navegación principal"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{current:route===page.path}" :aria-current="route===page.path?'page':undefined" @click.prevent="go(page.path)">{{page.label}}</a><a v-if="wa()" class="nav-contact" :href="wa()" target="_blank" rel="noopener">WhatsApp ↗</a><button type="button" class="inquiry-nav" @click="inquiryOpen=true" aria-label="Abrir mi lista de consulta"><q-icon name="favorite_border" size="21px"/><span>Mi lista</span><b v-if="inquiryIds.length">{{inquiryIds.length}}</b></button></nav><button v-else class="outline" @click="go('/')">Ver página ↗</button></header>
-<main v-if="!admin"><nav class="inquiry-mobile-nav" aria-label="Navegación móvil"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{active:route===page.path}" @click.prevent="go(page.path)">{{page.label}}</a></nav><div class="inquiry-sr" role="status" aria-live="polite">{{inquiryStatus}}</div>
+<PwaInstall :admin="admin" :editing="editing||busy||mediaBusy"/>
+<main v-if="!admin" v-show="pwaOnline"><nav class="inquiry-mobile-nav" aria-label="Navegación móvil"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{active:route===page.path}" @click.prevent="go(page.path)">{{page.label}}</a></nav><div class="inquiry-sr" role="status" aria-live="polite">{{inquiryStatus}}</div>
 <template v-if="route==='/'">
 <section class="hero welcome-hero"><div class="hero-text"><span v-if="appearance.welcome_kicker" class="eyebrow">{{appearance.welcome_kicker}}</span><h1>{{appearance.revision?appearance.welcome_title:settings.intro}}</h1><p>{{appearance.welcome_description}}</p><div class="actions"><a class="primary" href="/catalogo" @click.prevent="go('/catalogo')">{{appearance.catalog_button}} ↗</a><a class="outline" href="/recuerdos" @click.prevent="go('/recuerdos')">{{appearance.memories_button}} →</a></div></div><BannerCarousel :items="homeBanners" :resolve-link="bannerHref" @navigate="go" :auto="appearance.autoplay" :motion="appearance.motion" variant="home"/></section>
 <section v-if="appearance.show_benefits" class="benefits"><span>✦ Belleza para cada ocasión</span><span>♡ Momentos para recordar</span><span>↗ Atención personalizada</span></section>
@@ -298,7 +303,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <div class="admin-side-brand"><span class="admin-monogram">A</span><div><strong>Andrea</strong><small>Gestión de contenido</small></div></div>
   <div class="admin-nav-caption">MI ESPACIO</div>
   <q-list class="admin-navigation"><q-item v-for="item in adminNav" :key="item.key" clickable :active="tab===item.key" active-class="admin-nav-active" @click="switchAdmin(item.key)"><q-item-section avatar><q-icon :name="item.icon" size="21px"/></q-item-section><q-item-section>{{item.label}}</q-item-section></q-item></q-list>
-  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V2.8.0</small></div>
+  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V2.9.0</small></div>
  </aside>
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
