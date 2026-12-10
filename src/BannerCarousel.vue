@@ -1,7 +1,7 @@
 <script setup>
 import {computed,ref,watch,onMounted,onUnmounted} from 'vue';
 import {QIcon} from 'quasar';
-const props=defineProps({items:{type:Array,default:()=>[]},resolveLink:{type:Function,default:()=>''},variant:{type:String,default:'home'},auto:{type:Boolean,default:true}});
+const props=defineProps({items:{type:Array,default:()=>[]},resolveLink:{type:Function,default:()=>''},variant:{type:String,default:'home'},auto:{type:Boolean,default:true},motion:{type:Boolean,default:true}});
 const emit=defineEmits(['navigate']);
 const index=ref(0),paused=ref(false),hovered=ref(false),focused=ref(false),reduced=ref(false),visible=ref(true),small=ref(false),tilts=ref({});
 const capacity=computed(()=>props.variant==='preview'?3:small.value?2:3);
@@ -28,7 +28,7 @@ let timer=null,mq=null,mobileQuery=null,gesture=null,suppressClick=0;
 function reset(id){if(id===undefined)tilts.value={};else delete tilts.value[id];}
 function step(delta){if(!canSlide.value)return;direction.value=delta<0?-1:1;index.value=(index.value+delta+frames.value.length)%frames.value.length;reset();}
 function select(i){direction.value=i<index.value?-1:1;index.value=i;reset();}
-function pointer(e,item){if(gesture||dragging.value||e.pointerType!=='mouse'||reduced.value||!matchMedia('(hover:hover)').matches)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;tilts.value[item.id]={'--banner-rx':(-y*9)+'deg','--banner-ry':(x*11)+'deg','--banner-x':(x*6)+'px','--banner-y':(y*6)+'px'};}
+function pointer(e,item){if(!props.motion||gesture||dragging.value||e.pointerType!=='mouse'||reduced.value||!matchMedia('(hover:hover)').matches)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;tilts.value[item.id]={'--banner-rx':(-y*9)+'deg','--banner-ry':(x*11)+'deg','--banner-x':(x*6)+'px','--banner-y':(y*6)+'px'};}
 function startDrag(e){
  if(!canSlide.value||!e.isPrimary||e.button!==0||e.target.closest('button'))return;
  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,kind:e.pointerType,active:false};
@@ -73,7 +73,7 @@ onMounted(()=>{mq=matchMedia('(prefers-reduced-motion:reduce)');mobileQuery=matc
 onUnmounted(()=>{clear();mq?.removeEventListener?.('change',motion);mobileQuery?.removeEventListener?.('change',resize);document.removeEventListener('visibilitychange',visibility);});
 </script>
 <template>
-<section :class="['dynamic-banner','dynamic-banner-'+variant]" aria-label="Escaparate de campaña" @keydown="keyNav" @mouseenter="hovered=true" @mouseleave="hovered=false;reset()" @focusin="focused=true" @focusout="focused=$event.currentTarget.contains($event.relatedTarget)">
+<section :class="['dynamic-banner','dynamic-banner-'+variant,{'no-banner-motion':!motion}]" aria-label="Escaparate de campaña" @keydown="keyNav" @mouseenter="hovered=true" @mouseleave="hovered=false;reset()" @focusin="focused=true" @focusout="focused=$event.currentTarget.contains($event.relatedTarget)">
  <div v-if="frame" class="showcase-window">
  <div :class="['showcase-viewport',{'can-slide':canSlide,'is-dragging':dragging}]" @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="finishDrag($event)" @pointercancel="finishDrag($event,true)" @lostpointercapture="finishDrag($event,true)" @pointerleave="gesture&&!gesture.active&&(gesture=null)" @click.capture="blockDragClick" @dragstart.prevent>
  <div :class="['showcase-stage',{'showcase-wide':frame.wide,'showcase-has-peek':!!peek}]" :style="{'--slots':cards.length,'--showcase-direction':direction,'--showcase-drag':dragX+'px'}">
