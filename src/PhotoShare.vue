@@ -1,7 +1,7 @@
 <script setup>
 import {ref,computed,watch,onUnmounted} from 'vue';
 import {QIcon} from 'quasar';
-const props=defineProps({src:{type:String,required:true},title:{type:String,required:true},message:{type:String,required:true},whatsapp:{type:String,default:''}});
+const props=defineProps({src:{type:String,required:true},title:{type:String,required:true},message:{type:String,required:true},whatsapp:{type:String,default:''},social:{type:Boolean,default:false}});
 const bucket='https://pub-3c61abc49eb24af0ab8ba6773d33680f.r2.dev';
 const downloadUrl=computed(()=>{try{const u=new URL(props.src);if(u.origin!==bucket||u.username||u.password)return '';return '/media-compartir'+u.pathname;}catch{return '';}});
 const supported=typeof navigator.share==='function'&&typeof navigator.canShare==='function';
@@ -28,16 +28,16 @@ onUnmounted(()=>controller?.abort());
 async function share(){
  if(!file.value)return;
  try{await navigator.share({files:[file.value],title:props.title,text:props.message});}
- catch(e){if(e.name!=='AbortError'){status.value='No se pudo adjuntar automáticamente. Guarda la foto y adjúntala en WhatsApp.';failed.value=true;}}
+ catch(e){if(e.name!=='AbortError'){status.value=props.social?'No se pudo adjuntar automáticamente. Guarda la foto y súbela a la red social.':'No se pudo adjuntar automáticamente. Guarda la foto y adjúntala en WhatsApp.';failed.value=true;}}
 }
 </script>
 <template>
 <div class="photo-share-actions">
  <button v-if="supported&&!failed&&downloadUrl" type="button" class="outline full" :disabled="loading||!file" @click="share"><q-icon name="image" size="20px"/> {{loading?'Preparando fotografía…':'Compartir foto seleccionada'}}</button>
- <a v-else-if="downloadUrl" class="outline full" :href="downloadUrl" download><q-icon name="download" size="20px"/> Guardar foto para WhatsApp</a>
+ <a v-else-if="downloadUrl" class="outline full" :href="downloadUrl" download><q-icon name="download" size="20px"/> {{social?'Descargar foto para publicar':'Guardar foto para WhatsApp'}}</a>
  <a v-else :href="src" class="outline full" target="_blank" rel="noopener noreferrer"><q-icon name="image" size="20px"/> Abrir fotografía</a>
- <small v-if="supported&&!failed&&downloadUrl">Para adjuntar la foto real, elige WhatsApp y el contacto de Andrea en el menú de compartir.</small>
- <small v-else>Guarda la foto y adjúntala al chat de Andrea si quieres enviarla como archivo.</small>
+ <small v-if="supported&&!failed&&downloadUrl">{{social?'Elige una aplicación compatible en el menú de compartir.':'Para adjuntar la foto real, elige WhatsApp y el contacto de Andrea en el menú de compartir.'}}</small>
+ <small v-else>{{social?'Guarda la foto y adjúntala manualmente en la red social.':'Guarda la foto y adjúntala al chat de Andrea si quieres enviarla como archivo.'}}</small>
  <small v-if="status" role="status">{{status}}</small>
 </div>
 </template>
