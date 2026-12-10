@@ -33,6 +33,7 @@ const MarketingStudio=lazyModule(()=>import('./MarketingStudio.vue'));
 const PremiumShowcase=lazyModule(()=>import('./PremiumShowcase.vue'));
 const PerfumeFinder=lazyModule(()=>import('./PerfumeFinder.vue'));
 const PerfumeFinderAdmin=lazyModule(()=>import('./PerfumeFinderAdmin.vue'));
+const ConsultantSamples=lazyModule(()=>import('./ConsultantSamples.vue'));
 import './perfume-finder.css';
 const ProductPresentation=lazyModule(()=>import('./ProductPresentation.vue'));
 import './premium.css';
@@ -213,6 +214,7 @@ const adminNav=[
   {key:'system',label:'Estado y ayuda',icon:'fact_check'},
   {key:'marketing',label:'Marketing Studio',icon:'design_services'},
   {key:'perfume',label:'Perfume Finder',icon:'spa'},
+  {key:'samples',label:'Demostradores',icon:'science'},
   {key:'banners',label:'Portada y destacados',icon:'view_carousel'},
   {key:'appearance',label:'Personalización',icon:'palette'},
   {key:'season',label:'Temporadas y diseños',icon:'celebration'},
@@ -480,7 +482,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
   <div class="admin-toolbar"><div class="admin-breadcrumb"><q-btn class="admin-mobile-toggle" flat round dense icon="menu" aria-label="Abrir menú" @click="mobileMenu=!mobileMenu"/><span>Administración</span><q-icon name="chevron_right"/><strong>{{activeModule.label}}</strong></div><q-btn flat round icon="refresh" aria-label="Actualizar datos" :loading="adminLoading" :disable="busy||editing" @click="loadAdmin"/><q-btn outline no-caps icon="logout" label="Salir" class="admin-desktop-exit" @click="signout"/></div>
-  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&tab!=='trash'&&tab!=='security'&&tab!=='reels'&&tab!=='season'&&tab!=='team'&&tab!=='testimonials'&&tab!=='music'&&tab!=='assistant'&&tab!=='gifts'&&tab!=='system'&&tab!=='marketing'&&tab!=='perfume'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
+  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&tab!=='trash'&&tab!=='security'&&tab!=='reels'&&tab!=='season'&&tab!=='team'&&tab!=='testimonials'&&tab!=='music'&&tab!=='assistant'&&tab!=='gifts'&&tab!=='system'&&tab!=='marketing'&&tab!=='perfume'&&tab!=='samples'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
   <q-linear-progress v-if="adminLoading||busy" indeterminate color="primary" class="admin-loading"/>
   <p v-if="failure" role="alert" class="error">{{failure}}</p><p v-if="notice" role="status" class="success">{{notice}}</p>
   <template v-if="tab==='dashboard'">
@@ -495,6 +497,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <AnalyticsAdmin v-else-if="tab==='analytics'" :request="request"/>
   <section v-else-if="tab==='magazine'" class="admin-surface magazine-admin"><div class="magazine-admin-header"><div><h2>Tu revista digital</h2><p>Se genera con los productos y promociones visibles. Para cambiar el contenido, edita tus publicaciones. Los borradores y recuerdos no se incluyen.</p></div><a class="outline" href="/revista" target="_blank" rel="noopener noreferrer">Abrir revista pública ↗</a></div><p v-if="adminLoading">Cargando publicaciones…</p><DigitalCatalog v-else :items="adminMagazinePosts" :brand="settings.business_name" :logo="appearance.logo_url" :tagline="appearance.tagline" :accent="appearance.accent" :dark="appearance.dark" :background="appearance.background" preview/></section>
   <MediaLibrary v-else-if="tab==='media'" :request="request" @working="mediaBusy=$event"/>
+  <ConsultantSamples v-else-if="tab==='samples'" :request="request"/>
   <PerfumeFinderAdmin v-else-if="tab==='perfume'" :request="request" :posts="adminPosts" @saved="perfumeSaved" @working="busy=$event"/>
   <MarketingStudio v-else-if="tab==='marketing'" :posts="adminPosts" :brand="config.business_name" :appearance="appearance"/>
   <SystemAdmin v-else-if="tab==='system'" :request="request" @navigate="switchAdmin"/>
