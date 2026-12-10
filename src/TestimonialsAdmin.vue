@@ -1,0 +1,33 @@
+<script setup>
+import {ref,computed,onMounted,onUnmounted} from 'vue';
+import {QBtn,QCard,QCardSection,QBadge,QDialog} from 'quasar';
+const props=defineProps({request:{type:Function,required:true},api:{type:String,required:true},token:{type:String,required:true}});
+const emit=defineEmits(['working']);
+const status=ref('pending'),items=ref([]),counts=ref({}),stats=ref({count:0,average:null}),page=ref(1),size=ref(30),loading=ref(false),busy=ref(false),error=ref(''),notice=ref(''),photo=ref(''),photoOpen=ref(false);
+const labels={pending:'Pendientes',approved:'Aprobados',rejected:'Rechazados',archived:'Archivados',all:'Todos'};
+const total=computed(()=>status.value==='all'?Object.values(counts.value).reduce((a,b)=>a+b,0):counts.value[status.value]||0);
+const pages=computed(()=>Math.max(1,Math.ceil(total.value/size.value)));
+let alive=true,seq=0;
+async function load(p=1){const s=++seq;loading.value=true;error.value='';try{const d=await props.request('/api/admin/testimonials?'+new URLSearchParams({status:status.value,page:String(p)}),{},true);if(!alive||s!==seq)return;items.value=d.items;counts.value=d.counts;stats.value=d.stats;page.value=d.page;size.value=d.page_size;if(!items.value.length&&p>1)await load(p-1);}catch(e){if(alive&&s===seq)error.value=e.message;}finally{if(alive&&s===seq)loading.value=false;}}
+function filter(s){status.value=s;notice.value='';load();}
+async function moderate(r,next,featured=false){if(busy.value||loading.value)return;if(next==='approved'&&r.status!=='approved'&&!confirm('¿Confirmas que revisaste el comentario, el consentimiento y la fotografía (si existe), y que deseas publicarlo?'))return;
+ if(next==='archived'&&!confirm('¿Archivar esta opinión? Dejará de mostrarse públicamente.'))return;
+ busy.value=true;emit('working',true);error.value='';notice.value='';try{await props.request('/api/admin/testimonials/'+r.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:next,featured})},true);if(alive){notice.value='Opinión actualizada.';await load(page.value);}}catch(e){if(alive)error.value=e.message;}finally{busy.value=false;emit('working',false);}}
+function closePhoto(){if(photo.value)URL.revokeObjectURL(photo.value);photo.value='';photoOpen.value=false;}
+async function viewPhoto(r){if(busy.value)return;closePhoto();busy.value=true;emit('working',true);error.value='';try{const res=await fetch(props.api+'/api/admin/testimonials/'+r.id+'/photo',{headers:{Authorization:'Bearer '+props.token},cache:'no-store'});if(!res.ok)throw Error('No se pudo abrir la fotografía. Comprueba tu sesión.');const blob=await res.blob();if(!alive)return;photo.value=URL.createObjectURL(blob);photoOpen.value=true;}catch(e){if(alive)error.value=e.message;}finally{busy.value=false;emit('working',false);}}
+onMounted(()=>load());onUnmounted(()=>{alive=false;closePhoto();emit('working',false);});
+</script>
+<template>
+<section class="reviews-admin">
+ <q-card flat bordered class="admin-surface"><q-card-section><div class="reviews-heading"><div><span class="eyebrow">CONFIANZA Y COMUNIDAD</span><h2>Moderación de testimonios</h2><p>Solo las opiniones aprobadas se muestran públicamente. Revisa el consentimiento, las fotografías y el contenido; no publiques precios ni datos personales.</p></div><q-btn outline no-caps icon="refresh" label="Actualizar" :disable="busy" :loading="loading" @click="load(page)"/></div>
+ <div class="reviews-admin-metrics"><div><small>Por revisar</small><strong>{{counts.pending||0}}</strong></div><div><small>Visibles</small><strong>{{stats.count}}</strong></div><div><small>Valoración media</small><strong>{{stats.average===null?'—':Number(stats.average).toFixed(1)+' / 5'}}</strong></div></div>
+ <div class="review-filters" aria-label="Filtrar opiniones"><q-btn v-for="(label,key) in labels" :key="key" no-caps :outline="status!==key" :unelevated="status===key" :color="status===key?'primary':undefined" :disable="busy" :label="label+' ('+(key==='all'?Object.values(counts).reduce((a,b)=>a+b,0):counts[key]||0)+')'" @click="filter(key)"/></div>
+ <p v-if="error" role="alert" class="review-error">{{error}}</p><p v-if="notice" role="status" class="review-success">{{notice}}</p>
+ <p v-if="loading" role="status">Cargando opiniones…</p><p v-else-if="!items.length" class="reviews-empty">No hay opiniones en este estado.</p>
+ <article v-for="r in items" :key="r.id" class="review-admin-record"><div class="review-admin-copy"><div class="review-admin-meta"><strong>{{r.display_name}}</strong><q-badge outline>{{labels[r.status]}}</q-badge><q-badge v-if="r.featured" color="amber-9">Destacada</q-badge></div><span class="review-stars" :aria-label="r.rating+' de 5 estrellas'">{{'★'.repeat(r.rating)}}{{'☆'.repeat(5-r.rating)}}</span><p>{{r.comment}}</p><small>{{r.product_title||'Atención general'}} · {{new Date(r.created_at).toLocaleDateString('es-BO',{timeZone:'America/La_Paz'})}}</small><small>Consentimiento registrado: {{new Date(r.consent_at).toLocaleString('es-BO',{timeZone:'America/La_Paz'})}}</small></div>
+ <div class="review-admin-actions"><q-btn v-if="r.has_photo" outline no-caps icon="image" label="Revisar foto privada" :disable="busy" @click="viewPhoto(r)"/><q-btn v-if="r.status!=='approved'&&r.status!=='archived'" color="positive" unelevated no-caps label="Aprobar" :disable="busy||loading" @click="moderate(r,'approved')"/><q-btn v-if="r.status==='approved'" outline no-caps :icon="r.featured?'star':'star_border'" :label="r.featured?'Quitar destacado':'Destacar'" :disable="busy||loading" @click="moderate(r,'approved',!r.featured)"/><q-btn v-if="r.status==='pending'||r.status==='approved'" outline color="negative" no-caps label="Rechazar" :disable="busy||loading" @click="moderate(r,'rejected')"/><q-btn v-if="r.status!=='pending'" flat no-caps label="Volver a pendiente" :disable="busy||loading" @click="moderate(r,'pending')"/><q-btn v-if="r.status!=='archived'" flat no-caps icon="archive" label="Archivar" :disable="busy||loading" @click="moderate(r,'archived')"/></div></article>
+ <div v-if="pages>1" class="review-pagination"><q-btn outline no-caps label="Anterior" :disable="page<=1||busy||loading" @click="load(page-1)"/><span>{{page}} / {{pages}}</span><q-btn outline no-caps label="Siguiente" :disable="page>=pages||busy||loading" @click="load(page+1)"/></div>
+ </q-card-section></q-card>
+ <q-dialog v-model="photoOpen" @hide="closePhoto"><q-card class="review-photo-dialog"><q-card-section><h3>Fotografía del testimonio</h3><img v-if="photo" :src="photo" alt="Fotografía pendiente de revisión"><q-btn flat no-caps label="Cerrar" @click="closePhoto"/></q-card-section></q-card></q-dialog>
+</section>
+</template>
