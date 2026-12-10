@@ -24,6 +24,9 @@ const TeamPage=lazyModule(()=>import('./TeamPage.vue'));
 const TeamAdmin=lazyModule(()=>import('./TeamAdmin.vue'));
 import Testimonials from './Testimonials.vue';
 import AmbientMusic from './AmbientMusic.vue';
+const BeautyAssistant=lazyModule(()=>import('./BeautyAssistant.vue'));
+const AssistantAdmin=lazyModule(()=>import('./AssistantAdmin.vue'));
+import './beauty-assistant.css';
 const MusicAdmin=lazyModule(()=>import('./MusicAdmin.vue'));
 import './music.css';
 const TestimonialsAdmin=lazyModule(()=>import('./TestimonialsAdmin.vue'));
@@ -61,7 +64,12 @@ const defaults={business_name:'Yanbal con Andrea',intro:'Descubre tu belleza, a 
 const settings=reactive({...defaults}); const config=reactive({...defaults});
 const appearance=reactive({...appearanceDefaults});
 const appearanceError=ref('');
-const season=ref(null),team=ref(null),music=ref(null);
+const season=ref(null),team=ref(null),music=ref(null),assistant=ref(null),assistantOpen=ref(false);
+const assistantReady=computed(()=>!admin.value&&pwaOnline.value&&publicLoaded.value&&assistant.value?.enabled);
+function assistantSaved(v){assistant.value=v;loadPublic();}
+function assistantProduct(p){assistantOpen.value=false;openPost(p);}
+function assistantList(){assistantOpen.value=false;inquiryOpen.value=true;}
+
 async function loadMusic(){try{music.value=await request('/api/music');}catch{music.value=null;}}
 function musicSaved(){loadMusic();}
 const pages=computed(()=>team.value?.enabled?[...basePages,{path:'/equipo',label:'Únete al equipo'}]:basePages);
@@ -180,6 +188,7 @@ const adminNav=[
   {key:'appearance',label:'Personalización',icon:'palette'},
   {key:'season',label:'Temporadas y diseños',icon:'celebration'},
   {key:'music',label:'Música ambiental',icon:'music_note'},
+  {key:'assistant',label:'Asistente de belleza',icon:'auto_awesome'},
   {key:'team',label:'Equipo de Andrea',icon:'groups'},
   {key:'testimonials',label:'Testimonios y valoraciones',icon:'reviews'},
   {key:'campaigns',label:'Gestionar campañas',icon:'event_note'},
@@ -251,6 +260,8 @@ function wa(post,i=0){return settings.whatsapp?'https://wa.me/'+settings.whatsap
 const inquiryOpen=ref(false),inquiryNote=ref(''),inquiryStatus=ref('');
 function storedSelection(){try{const ids=JSON.parse(localStorage.getItem('andrea_inquiry_v1')||'[]');return Array.isArray(ids)?[...new Set(ids.filter(x=>typeof x==='string'&&/^\d{1,18}$/.test(x)))].slice(0,20):[];}catch{return [];}}
 const inquiryIds=ref(storedSelection()),publicLoaded=ref(false);
+watch([admin,route,pwaOnline,assistant],()=>{if(admin.value||!pwaOnline.value||!assistant.value?.enabled||route.value==='/reels')assistantOpen.value=false;});
+watch(inquiryOpen,v=>{if(v)assistantOpen.value=false;});
 function storedPhotos(){try{const x=JSON.parse(localStorage.getItem('andrea_inquiry_photos_v1')||'{}');return Object.fromEntries(Object.entries(x||{}).filter(([k,v])=>/^\d{1,18}$/.test(k)&&Number.isInteger(v)&&v>=0&&v<8));}catch{return {};}}
 const inquiryPhotos=ref(storedPhotos());
 const savedIndex=p=>photoIndex(p,inquiryPhotos.value[String(p.id)]||0);
@@ -273,7 +284,7 @@ const publicRefresh=createRefresh(async()=>{
    if(!data.settings||!Array.isArray(data.posts)||!Array.isArray(data.banners)||!data.appearance||!data.season||!data.team||!data.music)throw Error('Respuesta pública incompleta.');
    applyPublicCore(data.settings,data.posts);banners.value=data.banners;
    Object.assign(appearance,appearanceDefaults,data.appearance);appearanceError.value='';
-   season.value=data.season;team.value=data.team;music.value=data.music;
+   season.value=data.season;team.value=data.team;music.value=data.music;assistant.value=data.assistant||null;
   }else{
    // Transitional compatibility with previous backend deployments.
    const core=Promise.all([request('/api/settings'),request('/api/posts')]).then(([s,p])=>applyPublicCore(s,p));
@@ -351,7 +362,9 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
 <template>
 <header class="header"><a href="/" class="brand" @click.prevent="go('/')"><img class="brand-logo" :class="{'custom-brand-logo':appearance.custom_logo}" :src="appearance.logo_url" :alt="settings.business_name" @error="logoFallback"><span v-if="appearance.brand_suffix||appearance.tagline" class="brand-name">{{appearance.brand_suffix}}<small v-if="appearance.tagline">{{appearance.tagline}}</small></span></a><nav v-if="!admin" aria-label="Navegación principal"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{current:route===page.path}" :aria-current="route===page.path?'page':undefined" @click.prevent="go(page.path)">{{page.label}}</a><a v-if="wa()" class="nav-contact" :href="wa()" target="_blank" rel="noopener">WhatsApp ↗</a><button type="button" class="inquiry-nav" @click="inquiryOpen=true" aria-label="Abrir mi lista de consulta"><q-icon name="favorite_border" size="21px"/><span>Mi lista</span><b v-if="inquiryIds.length">{{inquiryIds.length}}</b></button></nav><button v-else class="outline" @click="go('/')">Ver página ↗</button></header>
 <PwaInstall :admin="admin" :editing="editing||busy||mediaBusy"/>
-<AmbientMusic v-if="!admin&&music?.active&&music.audio_url" :config="music" :route="route" :blocked="!pwaOnline||route==='/reels'||!!selected||inquiryOpen"/>
+<AmbientMusic v-if="!admin&&music?.active&&music.audio_url" :config="music" :route="route" :blocked="!pwaOnline||route==='/reels'||!!selected||inquiryOpen||assistantOpen"/>
+<button v-if="assistantReady&&assistant.show_floating&&route!=='/reels'&&!selected&&!inquiryOpen&&!assistantOpen" class="beauty-launch" type="button" @click="assistantOpen=true" aria-label="Abrir asistente de belleza"><q-icon name="auto_awesome" size="23px"/><span>{{assistant.title}}</span></button>
+<BeautyAssistant v-if="assistantReady&&assistantOpen" :config="assistant" :posts="posts" :contact="wa" :saved="isSaved" @close="assistantOpen=false" @product="assistantProduct" @save="toggleInquiry" @list="assistantList"/>
 <main v-if="!admin" v-show="pwaOnline" :class="{'christmas-public':season?.active&&season.decor_enabled!==false,'season-themed':season?.active&&season.theme&&season.theme!=='christmas'}" :style="seasonStyle"><nav class="inquiry-mobile-nav" aria-label="Navegación móvil"><a v-for="page in pages" :key="page.path" :href="page.path" :class="{active:route===page.path}" @click.prevent="go(page.path)">{{page.label}}</a></nav><div class="inquiry-sr" role="status" aria-live="polite">{{inquiryStatus}}</div>
 <ChristmasDecor v-if="season?.active&&season.decor_enabled!==false" :season="season" :motion="appearance.motion" :compact="route==='/reels'||route==='/revista'||productRoute"/>
 <template v-if="route==='/'">
@@ -359,6 +372,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
 <section class="hero welcome-hero" :class="{'season-original-hero':season?.active}"><div class="hero-text"><span v-if="appearance.welcome_kicker" class="eyebrow">{{appearance.welcome_kicker}}</span><h1>{{appearance.revision?appearance.welcome_title:settings.intro}}</h1><p>{{appearance.welcome_description}}</p><div class="actions"><a class="primary" href="/catalogo" @click.prevent="go('/catalogo')">{{appearance.catalog_button}} ↗</a><a class="outline" href="/recuerdos" @click.prevent="go('/recuerdos')">{{appearance.memories_button}} →</a></div></div><BannerCarousel :items="homeBanners" :resolve-link="bannerHref" @navigate="go" :auto="appearance.autoplay" :motion="appearance.motion" variant="home"/></section>
 <section v-if="appearance.show_benefits" class="benefits"><span>✦ Belleza para cada ocasión</span><span>♡ Momentos para recordar</span><span>↗ Atención personalizada</span></section>
 <section v-if="appearance.show_links" class="wrap welcome-links"><div class="section-heading"><div><span class="eyebrow">UN ESPACIO PARA TI</span><h2>Mucho más que belleza</h2></div></div><div class="story-links"><a class="story-link collection-link" href="/catalogo" @click.prevent="go('/catalogo')"><span class="eyebrow">01 / COLECCIÓN</span><h3>Encuentra tus favoritos</h3><p>Perfumes, maquillaje, cuidado personal y promociones.</p><span class="story-arrow">Ver catálogo ↗</span></a><a class="story-link memories-link" href="/recuerdos" @click.prevent="go('/recuerdos')"><span class="eyebrow">02 / NUESTRA HISTORIA</span><h3>Momentos que inspiran</h3><p>Recuerdos, reconocimientos, eventos y anuncios especiales.</p><span class="story-arrow">Explorar recuerdos ↗</span></a></div></section>
+<section v-if="assistantReady&&assistant.show_home" class="wrap beauty-home"><div><span class="eyebrow">ENCUENTRA TU PRÓXIMO FAVORITO</span><h2>{{assistant.title}}</h2><p>Explora perfumes, regalos y cuidado personal con recomendaciones del catálogo.</p></div><q-btn unelevated no-caps color="primary" icon="auto_awesome" label="Encontrar productos" @click="assistantOpen=true"/></section>
 <section v-if="appearance.show_products&&featuredProducts.length" class="wrap home-featured"><div class="section-heading"><div><span class="eyebrow">SELECCIÓN DE ANDREA</span><h2>Descubre nuestros productos</h2></div><a href="/catalogo" class="outline" @click.prevent="go('/catalogo')">Ver todo →</a></div><div class="products"><article v-for="p in featuredProducts" :key="p.id" class="product"><button v-tilt class="product-image" @click="openPost(p)" :aria-label="'Ver '+p.title"><img v-if="p.image_url" :src="p.image_url" :alt="p.title" loading="lazy" decoding="async"><span v-else class="placeholder">✧</span><span v-if="p.video_url" class="media-video-badge"><q-icon name="play_circle" size="17px"/> Video</span><span v-if="imageCount(p)>1" class="photo-count"><q-icon name="collections" size="14px"/> {{imageCount(p)}} fotos</span></button><div class="product-body"><small>{{p.category}}</small><h3>{{p.title}}</h3><button class="outline full" @click="openPost(p)">Ver detalles →</button><button type="button" class="inquiry-save" :class="{saved:isSaved(p)}" :aria-label="(isSaved(p)?'Quitar de mi lista: ':'Añadir a mi lista: ')+p.title" :aria-pressed="isSaved(p)" @click="toggleInquiry(p)"><q-icon :name="isSaved(p)?'favorite':'favorite_border'" size="18px"/><span>{{isSaved(p)?'En mi lista':'Me interesa'}}</span></button></div></article></div></section>
 <section v-if="appearance.show_promotions&&promotions.length" class="wrap home-featured home-promo"><div class="catalog-head"><div><span class="eyebrow">OPORTUNIDADES DE LA CAMPAÑA</span><h2>Promociones del momento</h2></div><a href="/catalogo?tipo=promotion" class="editorial-detail-link" @click.prevent="go('/catalogo?tipo=promotion')">Ver promociones <q-icon name="arrow_forward"/></a></div><div class="related-track"><article v-for="p in promotions" :key="p.id" class="editorial-product"><a v-tilt :href="'/producto/'+p.id" class="editorial-product-image" @click.prevent="openPost(p)"><img v-if="p.image_url" :src="p.image_url" :alt="p.title" loading="lazy" decoding="async"><span v-else class="placeholder">✧</span></a><div class="editorial-product-copy"><span class="editorial-category">{{p.category}}</span><a :href="'/producto/'+p.id" class="editorial-product-title" @click.prevent="openPost(p)">{{p.title}}</a><button type="button" class="inquiry-save" :class="{saved:isSaved(p)}" :aria-label="(isSaved(p)?'Quitar de mi lista: ':'Añadir a mi lista: ')+p.title" :aria-pressed="isSaved(p)" @click="toggleInquiry(p)"><q-icon :name="isSaved(p)?'favorite':'favorite_border'" size="18px"/><span>{{isSaved(p)?'En mi lista':'Me interesa'}}</span></button></div></article></div></section>
 <section v-if="reels.length" class="wrap home-reels"><div class="section-heading"><div><span class="eyebrow">YANBAL EN MOVIMIENTO</span><h2>Descubre nuestros videos</h2><p>Novedades, experiencias y productos en movimiento.</p></div><a href="/reels" class="outline" @click.prevent="go('/reels')">Ver todos los videos →</a></div><div class="reel-teasers"><a v-for="p in reels.slice(0,4)" :key="p.id" :href="'/reels?video='+p.id" class="reel-teaser" @click.prevent="go('/reels?video='+p.id)"><img v-if="p.image_url" :src="p.image_url" :alt="p.title" loading="lazy" decoding="async"/><div v-else class="reel-teaser-placeholder"><q-icon name="movie" size="48px"/></div><span class="reel-teaser-play"><q-icon name="play_arrow" size="30px"/></span><div class="reel-teaser-caption"><small>{{p.category}}</small><strong>{{p.title}}</strong></div></a></div></section>
@@ -401,12 +415,12 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <div class="admin-side-brand"><span class="admin-monogram">A</span><div><strong>Andrea</strong><small>Gestión de contenido</small></div></div>
   <div class="admin-nav-caption">MI ESPACIO</div>
   <q-list class="admin-navigation"><q-item v-for="item in adminNav" :key="item.key" clickable :active="tab===item.key" active-class="admin-nav-active" @click="switchAdmin(item.key)"><q-item-section avatar><q-icon :name="item.icon" size="21px"/></q-item-section><q-item-section>{{item.label}}</q-item-section></q-item></q-list>
-  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.6.0</small></div>
+  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.7.0</small></div>
  </aside>
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
   <div class="admin-toolbar"><div class="admin-breadcrumb"><q-btn class="admin-mobile-toggle" flat round dense icon="menu" aria-label="Abrir menú" @click="mobileMenu=!mobileMenu"/><span>Administración</span><q-icon name="chevron_right"/><strong>{{activeModule.label}}</strong></div><q-btn flat round icon="refresh" aria-label="Actualizar datos" :loading="adminLoading" :disable="busy||editing" @click="loadAdmin"/><q-btn outline no-caps icon="logout" label="Salir" class="admin-desktop-exit" @click="logout"/></div>
-  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&tab!=='trash'&&tab!=='security'&&tab!=='reels'&&tab!=='season'&&tab!=='team'&&tab!=='testimonials'&&tab!=='music'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
+  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&tab!=='trash'&&tab!=='security'&&tab!=='reels'&&tab!=='season'&&tab!=='team'&&tab!=='testimonials'&&tab!=='music'&&tab!=='assistant'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
   <q-linear-progress v-if="adminLoading||busy" indeterminate color="primary" class="admin-loading"/>
   <p v-if="failure" role="alert" class="error">{{failure}}</p><p v-if="notice" role="status" class="success">{{notice}}</p>
   <template v-if="tab==='dashboard'">
@@ -421,6 +435,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <AnalyticsAdmin v-else-if="tab==='analytics'" :request="request"/>
   <section v-else-if="tab==='magazine'" class="admin-surface magazine-admin"><div class="magazine-admin-header"><div><h2>Tu revista digital</h2><p>Se genera con los productos y promociones visibles. Para cambiar el contenido, edita tus publicaciones. Los borradores y recuerdos no se incluyen.</p></div><a class="outline" href="/revista" target="_blank" rel="noopener noreferrer">Abrir revista pública ↗</a></div><p v-if="adminLoading">Cargando publicaciones…</p><DigitalCatalog v-else :items="adminMagazinePosts" :brand="settings.business_name" :logo="appearance.logo_url" :tagline="appearance.tagline" :accent="appearance.accent" :dark="appearance.dark" :background="appearance.background" preview/></section>
   <MediaLibrary v-else-if="tab==='media'" :request="request" @working="mediaBusy=$event"/>
+  <AssistantAdmin v-else-if="tab==='assistant'" :request="request" @saved="assistantSaved" @working="busy=$event"/>
   <MusicAdmin v-else-if="tab==='music'" :request="request" @saved="musicSaved" @working="busy=$event"/>
   <TestimonialsAdmin v-else-if="tab==='testimonials'" :request="request" :api="API" :token="token" @working="busy=$event"/>
   <TeamAdmin v-else-if="tab==='team'" :request="request" :current="team" @saved="teamSaved" @working="busy=$event" @reload="loadTeam"/>
