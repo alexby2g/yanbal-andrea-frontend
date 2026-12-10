@@ -8,6 +8,8 @@ import BannerAdmin from './BannerAdmin.vue';
 import AppearanceAdmin from './AppearanceAdmin.vue';
 import CampaignImport from './CampaignImport.vue';
 import CampaignManager from './CampaignManager.vue';
+import SecurityAdmin from './SecurityAdmin.vue';
+import './security.css';
 import PwaInstall from './PwaInstall.vue';
 import {pwaOnline} from './pwa.js';
 import './pwa.css';
@@ -128,6 +130,8 @@ const adminNav=[
   {key:'banners',label:'Portada y destacados',icon:'view_carousel'},
   {key:'appearance',label:'Personalización',icon:'palette'},
   {key:'campaigns',label:'Gestionar campañas',icon:'event_note'},
+  {key:'trash',label:'Papelera',icon:'restore_from_trash'},
+  {key:'security',label:'Seguridad y respaldos',icon:'security'},
   {key:'campaign',label:'Importar campaña',icon:'drive_folder_upload'},
   {key:'media',label:'Biblioteca multimedia',icon:'perm_media'},
   {key:'magazine',label:'Catálogo interactivo',icon:'auto_stories'},
@@ -243,7 +247,7 @@ async function save(mode='current'){
   await loadAdmin();await loadPublic();if(!failure.value)notice.value=saved.published?'Publicación guardada; se mostrará según su vigencia.':'Borrador guardado.';
  }catch(e){failure.value=e.message;}finally{busy.value=false;saveMode.value='';}
 }
-async function remove(p){if(!confirm(`¿Eliminar «${p.title}» definitivamente?`))return;busy.value=true;failure.value='';try{await request('/api/admin/posts/'+p.id,{method:'DELETE'},true);notice.value='Publicación eliminada.';await loadAdmin();await loadPublic();}catch(e){failure.value=e.message;}finally{busy.value=false;}}
+async function remove(p){if(!confirm(`¿Mover «${p.title}» a la papelera? Podrás recuperarla después.`))return;busy.value=true;failure.value='';try{await request('/api/admin/posts/'+p.id,{method:'DELETE'},true);notice.value='Publicación enviada a la papelera.';await loadAdmin();await loadPublic();}catch(e){failure.value=e.message;}finally{busy.value=false;}}
 async function saveSettings(){busy.value=true;failure.value='';try{const s=await request('/api/admin/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...config,intro:appearance.revision?appearance.welcome_title:config.intro})},true);Object.assign(settings,s);Object.assign(config,s);notice.value='Configuración guardada.';}catch(e){failure.value=e.message;}finally{busy.value=false;}}
 function go(path){if(admin.value&&editing.value&&!window.confirm('¿Salir del editor? Los cambios sin guardar se perderán.'))return;if(admin.value&&editing.value){editing.value=false;releasePreview();}const dest=new URL(path,location.origin);if(dest.origin!==location.origin)return;
  if(location.pathname+location.search!==dest.pathname+dest.search)history.pushState({},'',dest.pathname+dest.search);
@@ -303,12 +307,12 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <div class="admin-side-brand"><span class="admin-monogram">A</span><div><strong>Andrea</strong><small>Gestión de contenido</small></div></div>
   <div class="admin-nav-caption">MI ESPACIO</div>
   <q-list class="admin-navigation"><q-item v-for="item in adminNav" :key="item.key" clickable :active="tab===item.key" active-class="admin-nav-active" @click="switchAdmin(item.key)"><q-item-section avatar><q-icon :name="item.icon" size="21px"/></q-item-section><q-item-section>{{item.label}}</q-item-section></q-item></q-list>
-  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V2.9.0</small></div>
+  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.0.0</small></div>
  </aside>
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
   <div class="admin-toolbar"><div class="admin-breadcrumb"><q-btn class="admin-mobile-toggle" flat round dense icon="menu" aria-label="Abrir menú" @click="mobileMenu=!mobileMenu"/><span>Administración</span><q-icon name="chevron_right"/><strong>{{activeModule.label}}</strong></div><q-btn flat round icon="refresh" aria-label="Actualizar datos" :loading="adminLoading" :disable="busy||editing" @click="loadAdmin"/><q-btn outline no-caps icon="logout" label="Salir" class="admin-desktop-exit" @click="logout"/></div>
-  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
+  <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&tab!=='trash'&&tab!=='security'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
   <q-linear-progress v-if="adminLoading||busy" indeterminate color="primary" class="admin-loading"/>
   <p v-if="failure" role="alert" class="error">{{failure}}</p><p v-if="notice" role="status" class="success">{{notice}}</p>
   <template v-if="tab==='dashboard'">
@@ -323,6 +327,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <AnalyticsAdmin v-else-if="tab==='analytics'" :request="request"/>
   <section v-else-if="tab==='magazine'" class="admin-surface magazine-admin"><div class="magazine-admin-header"><div><h2>Tu revista digital</h2><p>Se genera con los productos y promociones visibles. Para cambiar el contenido, edita tus publicaciones. Los borradores y recuerdos no se incluyen.</p></div><a class="outline" href="/revista" target="_blank" rel="noopener noreferrer">Abrir revista pública ↗</a></div><p v-if="adminLoading">Cargando publicaciones…</p><DigitalCatalog v-else :items="adminMagazinePosts" :brand="settings.business_name" :logo="appearance.logo_url" :tagline="appearance.tagline" :accent="appearance.accent" :dark="appearance.dark" :background="appearance.background" preview/></section>
   <MediaLibrary v-else-if="tab==='media'" :request="request" @working="mediaBusy=$event"/>
+  <SecurityAdmin v-else-if="tab==='trash'||tab==='security'" :key="tab" :mode="tab" :request="request" @changed="loadAdmin();loadPublic()" @working="busy=$event" @signed-out="logout();failure='Contraseña actualizada. Ingresa con tu nueva contraseña.'"/>
   <CampaignManager v-else-if="tab==='campaigns'" :request="request" :posts="adminPosts" :posts-loading="adminLoading" @changed="loadAdmin();loadPublic()" @working="busy=$event"/>
   <CampaignImport v-else-if="tab==='campaign'" :request="request" @changed="loadAdmin();loadPublic()" @working="busy=$event"/>
   <AppearanceAdmin v-else-if="tab==='appearance'" :request="request" :current="appearance" :load-error="appearanceError" :banners="homeBanners" @saved="appearanceSaved" @reload="loadAppearance"/>
