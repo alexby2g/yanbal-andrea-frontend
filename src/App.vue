@@ -462,7 +462,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <TeamAdmin v-else-if="tab==='team'" :request="request" :current="team" @saved="teamSaved" @working="busy=$event" @reload="loadTeam"/>
   <SeasonAdmin v-else-if="tab==='season'" :request="request" @saved="seasonSaved" @working="busy=$event"/>
   <ReelsAdmin v-else-if="tab==='reels'" :request="request" :posts="adminPosts" :loading="adminLoading" @working="busy=$event" @changed="loadAdmin();loadPublic()" @edit="editFromDashboard" @create="quickCreate('news')"/>
-  <SecurityAdmin v-else-if="tab==='trash'||tab==='security'" :key="tab" :mode="tab" :request="request" @changed="loadAdmin();loadPublic()" @working="busy=$event" @signed-out="logout();failure='Contraseña actualizada. Ingresa con tu nueva contraseña.'"/>
+  <SecurityAdmin v-else-if="tab==='trash'||tab==='security'" :key="tab" :mode="tab" :request="request" @changed="loadAdmin();loadPublic()" @working="busy=$event" @signed-out="logout();failure='Configuración de seguridad actualizada. Ingresa nuevamente.'"/>
   <CampaignManager v-else-if="tab==='campaigns'" :request="request" :posts="adminPosts" :posts-loading="adminLoading" @changed="loadAdmin();loadPublic()" @working="busy=$event"/>
   <CampaignImport v-else-if="tab==='campaign'" :request="request" @changed="loadAdmin();loadPublic()" @working="busy=$event"/>
   <AppearanceAdmin v-else-if="tab==='appearance'" :request="request" :current="appearance" :load-error="appearanceError" :banners="homeBanners" @saved="appearanceSaved" @reload="loadAppearance"/>
