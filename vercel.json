@@ -17,23 +17,27 @@
     },
     {
       "source": "/catalogo",
-      "destination": "/index.html"
+      "destination": "/api/seo-page?section=catalogo"
     },
     {
       "source": "/recuerdos",
-      "destination": "/index.html"
+      "destination": "/api/seo-page?section=recuerdos"
     },
     {
       "source": "/producto/:id",
-      "destination": "/index.html"
+      "destination": "/api/seo-page?id=:id"
     },
     {
       "source": "/revista",
-      "destination": "/index.html"
+      "destination": "/api/seo-page?section=revista"
     },
     {
       "source": "/reels",
-      "destination": "/index.html"
+      "destination": "/api/seo-page?section=reels"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
     }
   ],
   "headers": [
@@ -95,8 +99,17 @@
         {
           "key": "Cache-Control",
           "value": "no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/seo-page.js": {
+      "includeFiles": "dist/index.html"
+    }
+  }
 }

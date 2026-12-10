@@ -1,5 +1,5 @@
 /* Offline fallback only. Never cache API responses, credentials, admin HTML, or product information. */
-const CACHE='andrea-pwa-offline-v3.1.0';
+const CACHE='andrea-pwa-offline-v3.2.0';
 const OFFLINE='/offline.html';
 self.addEventListener('install',event=>{event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll([OFFLINE,'/app-icons/icon-192.png']);})());});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('andrea-pwa-offline-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim();})());});
