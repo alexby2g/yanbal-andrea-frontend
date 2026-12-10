@@ -26,6 +26,10 @@
     {
       "source": "/producto/:id",
       "destination": "/index.html"
+    },
+    {
+      "source": "/revista",
+      "destination": "/index.html"
     }
   ],
   "headers": [
