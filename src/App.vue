@@ -175,7 +175,12 @@ watch([route,admin,()=>currentProduct.value?.id,()=>currentProduct.value?.title,
  document.querySelector('meta[property="og:url"]')?.setAttribute('content','https://yambalcontigo.vercel.app'+route.value);
  document.querySelector('link[rel="canonical"]')?.setAttribute('href','https://yambalcontigo.vercel.app'+route.value);
  document.querySelector('meta[name="robots"]')?.setAttribute('content',admin.value||route.value==='/equipo'&&!team.value?.enabled||route.value==='/regalos'&&!giftEnabled.value||productRoute.value&&publicLoaded.value&&!p?'noindex,nofollow':'index,follow');
- document.querySelector('meta[property="og:image"]')?.setAttribute('content',p?.image_url||'https://yambalcontigo.vercel.app/app-icons/icon-512.png');
+ const socialCover='https://yambalcontigo.vercel.app/brand/social-cover-v1.png',socialImage=p?.image_url||socialCover,socialAlt=p?.image_url?p.title:'Yanbal con Andrea — Belleza, historias e inspiración';
+ const socialMeta=(attr,key,value)=>{const selector='meta['+attr+'="'+key+'"]';let node=document.querySelector(selector);if(value===null){node?.remove();return;}if(!node){node=document.createElement('meta');node.setAttribute(attr,key);document.head.appendChild(node);}node.setAttribute('content',value);};
+ for(const key of ['og:image','og:image:secure_url'])socialMeta('property',key,socialImage);
+ socialMeta('property','og:image:alt',socialAlt);
+ for(const [key,value] of [['type','image/png'],['width','1200'],['height','630']])socialMeta('property','og:image:'+key,p?.image_url?null:value);
+ for(const [key,value] of [['title',title],['description',desc],['image',socialImage],['image:alt',socialAlt]])socialMeta('name','twitter:'+key,value);
 },{immediate:true,flush:'post'});
 watch([route,admin],()=>{presentationOpen.value=false;});
 const activePhotoUrl=computed(()=>postImages(currentProduct.value)[photoIndex(currentProduct.value,activePhoto.value)]||'');
