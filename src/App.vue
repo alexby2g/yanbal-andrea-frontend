@@ -316,8 +316,16 @@ function loadAdmin(){
  }catch(e){if(token.value===session)failure.value=e.message;}finally{if(adminFlight===flight){adminLoading.value=false;adminFlight=null;adminFlightToken='';}}})();
  adminFlight=flight;return flight;
 }
-async function login(){busy.value=true;failure.value='';try{const result=await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:password.value})});token.value=result.token;sessionStorage.setItem('andrea_session',token.value);password.value='';await loadAdmin();}catch(e){failure.value=e.message;}finally{busy.value=false;}}
-function logout(){token.value='';sessionStorage.removeItem('andrea_session');adminPosts.value=[];editing.value=false;tab.value='dashboard';mobileMenu.value=false;releasePreview();notice.value='';}
+const requires2fa=ref(false),loginCode=ref('');
+function resetLogin(){requires2fa.value=false;loginCode.value='';password.value='';failure.value='';}
+async function login(){if(busy.value)return;busy.value=true;failure.value='';try{
+ const result=await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:password.value,code:requires2fa.value?loginCode.value:''})});
+ if(result.requires_2fa){requires2fa.value=true;loginCode.value='';return;}
+ if(!result.token)throw Error('Respuesta de acceso inválida.');
+ token.value=result.token;sessionStorage.setItem('andrea_session',token.value);resetLogin();await loadAdmin();
+ }catch(e){failure.value=e.message;loginCode.value='';}finally{busy.value=false;}}
+async function signout(){if(busy.value)return;busy.value=true;let confirmed=false;try{await request('/api/auth/logout',{method:'POST'},true);confirmed=true;}catch{}finally{logout();busy.value=false;if(!confirmed)failure.value='Sesión local cerrada. No se pudo confirmar la revocación en el servidor.';}}
+function logout(){resetLogin();token.value='';sessionStorage.removeItem('andrea_session');adminPosts.value=[];editing.value=false;tab.value='dashboard';mobileMenu.value=false;releasePreview();notice.value='';}
 function releasePreview(){for(const item of gallery.value)if(item.file)URL.revokeObjectURL(item.url);gallery.value=[];dragging.value=false;videoChoice.value=null;videoAction.value='keep';mediaPicker.value='';}
 function edit(p=null){
  releasePreview();Object.assign(form,blank(),p||{});
@@ -419,7 +427,7 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
 <section v-if="!token" class="admin-login-wrap">
  <q-card flat bordered class="admin-login-card">
   <q-card-section><span class="eyebrow">ACCESO PRIVADO</span><h1>Panel de Andrea</h1><p>Gestiona tu espacio, a tu manera.</p></q-card-section>
-  <q-card-section><p v-if="failure" class="error" role="alert">{{failure}}</p><form class="admin-form" @submit.prevent="login"><label>Correo electrónico<input v-model="email" type="email" required autocomplete="username"></label><label>Contraseña<input v-model="password" type="password" required autocomplete="current-password"></label><q-btn color="primary" unelevated no-caps type="submit" :loading="busy" label="Iniciar sesión" icon-right="arrow_forward" class="full-width"/></form></q-card-section>
+  <q-card-section><p v-if="failure" class="error" role="alert">{{failure}}</p><form class="admin-form" @submit.prevent="login"><template v-if="!requires2fa"><label>Correo electrónico<input v-model="email" type="email" required autocomplete="username"></label><label>Contraseña<input v-model="password" type="password" required autocomplete="current-password"></label></template><template v-else><p>Ingresa el código de tu aplicación autenticadora o uno de tus códigos de recuperación.</p><label>Código de verificación<input v-model.trim="loginCode" autocomplete="one-time-code" maxlength="23" required autocapitalize="characters" spellcheck="false"></label><q-btn flat no-caps label="Volver al inicio de sesión" :disable="busy" @click="resetLogin"/></template><q-btn color="primary" unelevated no-caps type="submit" :loading="busy" :label="requires2fa?'Verificar acceso':'Iniciar sesión'" icon-right="arrow_forward" class="full-width"/></form></q-card-section>
  </q-card>
 </section>
 <div v-else class="admin-shell">
@@ -427,11 +435,11 @@ onMounted(()=>{campaignTimer=setInterval(refreshCampaignDay,60000);document.addE
   <div class="admin-side-brand"><span class="admin-monogram">A</span><div><strong>Andrea</strong><small>Gestión de contenido</small></div></div>
   <div class="admin-nav-caption">MI ESPACIO</div>
   <q-list class="admin-navigation"><q-item v-for="item in adminNav" :key="item.key" clickable :active="tab===item.key" active-class="admin-nav-active" @click="switchAdmin(item.key)"><q-item-section avatar><q-icon :name="item.icon" size="21px"/></q-item-section><q-item-section>{{item.label}}</q-item-section></q-item></q-list>
-  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.8.0</small></div>
+  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="signout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V3.9.0</small></div>
  </aside>
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
-  <div class="admin-toolbar"><div class="admin-breadcrumb"><q-btn class="admin-mobile-toggle" flat round dense icon="menu" aria-label="Abrir menú" @click="mobileMenu=!mobileMenu"/><span>Administración</span><q-icon name="chevron_right"/><strong>{{activeModule.label}}</strong></div><q-btn flat round icon="refresh" aria-label="Actualizar datos" :loading="adminLoading" :disable="busy||editing" @click="loadAdmin"/><q-btn outline no-caps icon="logout" label="Salir" class="admin-desktop-exit" @click="logout"/></div>
+  <div class="admin-toolbar"><div class="admin-breadcrumb"><q-btn class="admin-mobile-toggle" flat round dense icon="menu" aria-label="Abrir menú" @click="mobileMenu=!mobileMenu"/><span>Administración</span><q-icon name="chevron_right"/><strong>{{activeModule.label}}</strong></div><q-btn flat round icon="refresh" aria-label="Actualizar datos" :loading="adminLoading" :disable="busy||editing" @click="loadAdmin"/><q-btn outline no-caps icon="logout" label="Salir" class="admin-desktop-exit" @click="signout"/></div>
   <div class="admin-page-title"><div><span class="eyebrow">YANBAL CON ANDREA</span><h1>{{tab==='dashboard'?'Tu espacio de gestión':activeModule.label}}</h1><p>{{tab==='dashboard'?'Administra tu catálogo, comparte tus historias y mantén tu página al día.':tab==='settings'?'Edita los datos de contacto y la información comercial.':'Organiza y actualiza el contenido que tus visitantes pueden ver.'}}</p></div><q-btn v-if="tab!=='dashboard'&&tab!=='settings'&&tab!=='banners'&&tab!=='appearance'&&tab!=='campaign'&&tab!=='media'&&tab!=='magazine'&&tab!=='analytics'&&tab!=='campaigns'&&tab!=='trash'&&tab!=='security'&&tab!=='reels'&&tab!=='season'&&tab!=='team'&&tab!=='testimonials'&&tab!=='music'&&tab!=='assistant'&&tab!=='gifts'&&!editing" color="primary" unelevated no-caps icon="add" :label="tab==='product'?'Nuevo producto':tab==='promotion'?'Nueva promoción':tab==='announcement'?'Nuevo anuncio':tab==='news'?'Nuevo recuerdo':'Nueva publicación'" @click="newPost" :disable="busy"/></div>
   <q-linear-progress v-if="adminLoading||busy" indeterminate color="primary" class="admin-loading"/>
   <p v-if="failure" role="alert" class="error">{{failure}}</p><p v-if="notice" role="status" class="success">{{notice}}</p>
