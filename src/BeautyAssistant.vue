@@ -2,8 +2,8 @@
 import {computed,ref,watch} from 'vue';
 import {QDialog,QCard,QCardSection,QBtn,QIcon} from 'quasar';
 import {recommend} from './beauty-recommend.js';
-const props=defineProps({config:Object,posts:Array,contact:Function,saved:Function,giftsEnabled:Boolean});
-const emit=defineEmits(['close','product','save','list','gift','gifts']);
+const props=defineProps({config:Object,posts:Array,contact:Function,saved:Function,giftsEnabled:Boolean,perfumeEnabled:Boolean});
+const emit=defineEmits(['close','product','save','list','gift','gifts','perfume']);
 const goals=[{id:'gift',label:'Un regalo especial',icon:'redeem'},{id:'perfume',label:'Mi perfume ideal',icon:'spa'},{id:'face',label:'Cuidado facial',icon:'face'},{id:'body',label:'Cuidado corporal',icon:'water_drop'},{id:'makeup',label:'Maquillaje',icon:'brush'},{id:'jewelry',label:'Joyería',icon:'diamond'},{id:'home',label:'Detalles para el hogar',icon:'home'},{id:'offers',label:'Promociones vigentes',icon:'local_offer'},{id:'all',label:'Explorar todo',icon:'search'}];
 const groupOptions=[{id:'',label:'Cualquier categoría'},...goals.filter(g=>['perfume','face','body','makeup','jewelry','home'].includes(g.id))];
 const filters={perfume:[{id:'fresh',label:'Fresco / cítrico'},{id:'woody',label:'Amaderado'},{id:'floral',label:'Floral'},{id:'sweet',label:'Dulce'},{id:'men',label:'Masculino'},{id:'women',label:'Femenino'}],face:[{id:'hydrate',label:'Hidratación'},{id:'repair',label:'Reparación'},{id:'age',label:'Antiarrugas'}],body:[{id:'hydrate',label:'Hidratación'},{id:'repair',label:'Reparación'}]};
@@ -22,7 +22,7 @@ function broaden(){traits.value=[];query.value='';submitted.value=true;}
  <q-card class="beauty-panel">
   <q-card-section class="beauty-head"><div class="beauty-mark"><q-icon name="auto_awesome" size="25px"/></div><div class="beauty-head-copy"><small>ORIENTACIÓN COMERCIAL</small><h2>{{config.title}}</h2><span>Basado en nuestro catálogo vigente</span></div><q-btn flat round dense icon="close" aria-label="Cerrar asistente" @click="emit('close')"/></q-card-section>
   <q-card-section class="beauty-body">
-   <div class="beauty-bubble">{{config.greeting}}</div>
+   <div class="beauty-bubble">{{config.greeting}}</div><q-btn v-if="perfumeEnabled" outline no-caps icon="spa" label="Cuestionario de perfume ideal" @click="emit('perfume')"/>
    <form class="beauty-search" @submit.prevent="submit"><label for="beauty-search">Busca por nombre o característica del catálogo</label><div><input id="beauty-search" ref="searchInput" v-model="query" maxlength="100" placeholder="Ej. OHM, cítrico, hidratante"><q-btn unelevated color="primary" type="submit" icon="search" aria-label="Buscar productos" :disable="!query.trim()&&!goal"/></div></form>
    <div v-if="!goal" class="beauty-goals"><button v-for="g in goals" :key="g.id" type="button" @click="choose(g.id)"><q-icon :name="g.icon" size="23px"/><span>{{g.label}}</span><q-icon name="chevron_right" size="18px"/></button></div>
    <template v-else><div class="beauty-step"><strong>{{goals.find(g=>g.id===goal)?.label}}</strong><q-btn flat dense no-caps label="Cambiar búsqueda" icon="restart_alt" @click="reset"/></div>

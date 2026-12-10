@@ -1,0 +1,14 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {perfumeTags,findPerfumes} from '../src/perfume-utils.js';
+const p=(id,title,description,extra={})=>({id:String(id),title,description,category:'Perfumería',kind:'promotion',...extra});
+const posts=[p(10,'Temptation','Dúo masculino con notas herbales y maderosas.'),p(11,'OHM Black','Dúo masculino de aroma herbal cítrico.'),p(12,'Gaïa Eternal','Selección de campaña C13.'),p(15,'Osadía Hombre','Selección de campaña C13.'),p(16,'Elixir','Floral',{category:'Cuidado facial'}),p(17,'Oculto','Aroma floral',{published:false})];
+test('documented woody match',()=>assert.deepEqual(findPerfumes(posts,[],{aromas:'woody',audiences:'men'}).exact.map(x=>x.post.id),['10']));
+test('documented citrus match',()=>assert.deepEqual(findPerfumes(posts,[],{aromas:'citrus'}).exact.map(x=>x.post.id),['11']));
+test('unknown notes are not confirmed',()=>assert.equal(findPerfumes(posts,[],{aromas:'floral'}).exact.length,0));
+test('unknown occasion never treated as match',()=>assert.equal(findPerfumes(posts,[],{occasions:'evening'}).exact.length,0));
+test('partial matches distinct',()=>{const r=findPerfumes(posts,[],{aromas:'woody',occasions:'evening'});assert.equal(r.exact.length,0);assert.equal(r.others[0].post.id,'10');});
+test('verified profile adds evidence',()=>assert.deepEqual(findPerfumes(posts,[{post_id:'12',aromas:['floral'],audiences:['women'],occasions:['special']}],{aromas:'floral',audiences:'women',occasions:'special'}).exact.map(x=>x.post.id),['12']));
+test('category and unpublished entries excluded',()=>assert.equal(findPerfumes(posts,[],{}).total,4));
+test('negative text does not imply family',()=>assert.deepEqual(perfumeTags(p(1,'Test','Sin aroma floral.'),null).aromas,[]));
+test('unisex is suitable for a non-exclusive audience preference',()=>assert.equal(findPerfumes([p(1,'Test','Fragancia unisex.')],[],{audiences:'women'}).exact.length,1));
+test('manual profile takes precedence on filled fields',()=>assert.deepEqual(perfumeTags(posts[0],{aromas:['amber']}).aromas,['amber']));
+test('duplicates excluded',()=>assert.equal(findPerfumes([...posts,posts[0]],[],{}).total,4));

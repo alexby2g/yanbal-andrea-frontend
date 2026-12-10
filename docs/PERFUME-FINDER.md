@@ -1,0 +1,3 @@
+# V4.3 — Perfume Finder
+
+Cuestionario de tres pasos: tipo de fragancia, familia aromática y ocasión, con posibilidad de omitir cada criterio. Las coincidencias completas se muestran separadas de otras fragancias para consultar. No se atribuyen características sin datos explícitos. No se guardan respuestas personales. Las fichas manuales se editan en administración, con fuente y confirmación; los campos sin metadatos usan únicamente características expresas del catálogo. El acceso en portada, catálogo y asistente se controla con la configuración global. El módulo no afirma stock, precios, duración, afinidad ni propiedades médicas.
