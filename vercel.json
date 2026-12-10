@@ -38,6 +38,10 @@
     {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
+    },
+    {
+      "source": "/equipo",
+      "destination": "/api/seo-page?section=equipo"
     }
   ],
   "headers": [
