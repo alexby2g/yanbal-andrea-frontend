@@ -85,8 +85,6 @@ const perfumeFinder=ref(null),perfumeOpen=ref(false);
 const sampleSummary=ref(null),samplesOpen=ref(false);
 const samplesReady=computed(()=>!admin.value&&pwaOnline.value&&publicLoaded.value&&sampleSummary.value?.enabled&&sampleSummary.value.count>0);
 function openSamples(){assistantOpen.value=false;perfumeOpen.value=false;inquiryOpen.value=false;samplesOpen.value=true;}
-watch([route,admin,pwaOnline],()=>samplesOpen.value=false);
-watch(samplesReady,v=>{if(!v)samplesOpen.value=false;});
 const perfumeReady=computed(()=>!admin.value&&pwaOnline.value&&publicLoaded.value&&perfumeFinder.value?.settings?.enabled);
 function openPerfume(){assistantOpen.value=false;inquiryOpen.value=false;perfumeOpen.value=true;}
 function perfumeProduct(p){perfumeOpen.value=false;openPost(p);}
@@ -299,6 +297,9 @@ function wa(post,i=0){return settings.whatsapp?'https://wa.me/'+settings.whatsap
 const inquiryOpen=ref(false),inquiryNote=ref(''),inquiryStatus=ref('');
 function storedSelection(){try{const ids=JSON.parse(localStorage.getItem('andrea_inquiry_v1')||'[]');return Array.isArray(ids)?[...new Set(ids.filter(x=>typeof x==='string'&&/^\d{1,18}$/.test(x)))].slice(0,20):[];}catch{return [];}}
 const inquiryIds=ref(storedSelection());
+// Register sample watchers only after all state dependencies have been initialized.
+watch([route,admin,pwaOnline],()=>samplesOpen.value=false);
+watch(samplesReady,v=>{if(!v)samplesOpen.value=false;});
 watch([admin,route,pwaOnline,assistant],()=>{if(admin.value||!pwaOnline.value||!assistant.value?.enabled||route.value==='/reels')assistantOpen.value=false;});
 watch(inquiryOpen,v=>{if(v){assistantOpen.value=false;perfumeOpen.value=false;}});
 watch([admin,route,pwaOnline,perfumeFinder],()=>{if(admin.value||!pwaOnline.value||!perfumeFinder.value?.settings?.enabled||route.value==='/reels')perfumeOpen.value=false;});
