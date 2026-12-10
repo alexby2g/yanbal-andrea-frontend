@@ -46,7 +46,7 @@ const memories=computed(()=>posts.value.filter(p=>p.kind==='news'));
 const memoryItems=computed(()=>memories.value.filter(p=>memoryFilter.value==='Todas'||p.category===memoryFilter.value));
 const latestMemories=computed(()=>memories.value.slice(0,3));
 const featuredProducts=computed(()=>posts.value.filter(p=>p.kind==='product').slice(0,3));
-const defaultBanner={id:'initial',alt_text:'Colección de perfumes Yanbal',image_url:'/brand/perfumes.webp',placement:'both',target:'catalog',target_value:'',title:'',subtitle:'',button_text:'',active:true};
+const defaultBanner={id:'initial',alt_text:'Colección de perfumes Yanbal',image_url:'/brand/perfumes.webp',placement:'both',target:'catalog',target_value:'',title:'',subtitle:'',button_text:'',active:true,layout:'wide'};
 const banners=ref([defaultBanner]);
 const homeBanners=computed(()=>banners.value.filter(x=>x.placement==='home'||x.placement==='both'));
 const catalogBanners=computed(()=>banners.value.filter(x=>x.placement==='catalog'||x.placement==='both'));
@@ -205,7 +205,7 @@ onMounted(()=>{window.addEventListener('popstate',pop);window.addEventListener('
   <div class="admin-side-brand"><span class="admin-monogram">A</span><div><strong>Andrea</strong><small>Gestión de contenido</small></div></div>
   <div class="admin-nav-caption">MI ESPACIO</div>
   <q-list class="admin-navigation"><q-item v-for="item in adminNav" :key="item.key" clickable :active="tab===item.key" active-class="admin-nav-active" @click="switchAdmin(item.key)"><q-item-section avatar><q-icon :name="item.icon" size="21px"/></q-item-section><q-item-section>{{item.label}}</q-item-section></q-item></q-list>
-  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V2.0</small></div>
+  <div class="admin-side-bottom"><q-separator dark/><q-item clickable tag="a" href="/" target="_blank" rel="noopener"><q-item-section avatar><q-icon name="open_in_new" size="20px"/></q-item-section><q-item-section>Ver mi sitio</q-item-section></q-item><q-item clickable @click="logout"><q-item-section avatar><q-icon name="logout" size="20px"/></q-item-section><q-item-section>Cerrar sesión</q-item-section></q-item><small>YANBAL CON ANDREA · V2.2.1</small></div>
  </aside>
  <button v-if="mobileMenu" class="admin-backdrop" aria-label="Cerrar menú" @click="mobileMenu=false"></button>
  <section class="admin-content">
